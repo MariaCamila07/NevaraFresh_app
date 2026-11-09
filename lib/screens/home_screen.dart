@@ -1,0 +1,460 @@
+import 'package:flutter/material.dart';
+import 'package:nevarapp/components/barra_navegacion.dart';
+import 'package:nevarapp/components/boton_carrito.dart';
+import 'package:nevarapp/core/calculos.dart';
+import 'package:nevarapp/data/datos_simulados.dart';
+import 'package:nevarapp/models/argumentos.dart';
+import 'package:nevarapp/models/aviso_disponibilidad.dart';
+import 'package:nevarapp/models/categoria.dart';
+import 'package:nevarapp/models/cliente.dart';
+import 'package:nevarapp/models/detalle_pedido.dart';
+import 'package:nevarapp/models/direccion.dart';
+import 'package:nevarapp/models/item_carrito.dart';
+import 'package:nevarapp/models/pedido.dart';
+import 'package:nevarapp/models/producto.dart';
+import 'package:nevarapp/models/promocion.dart';
+import 'package:nevarapp/pages/inicio_page.dart';
+import 'package:nevarapp/pages/pedidos_page.dart';
+import 'package:nevarapp/pages/perfil_page.dart';
+
+/// Screen anfitriona: guarda todos los datos de la app (en memoria) y
+/// aloja las tres Pages. Las Pages reportan hacia arriba con callbacks.
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  static const List<String> _titulos = ['NevaraFresh', 'Mis pedidos', 'Perfil'];
+
+  int _tab = 0;
+  Cliente? _cliente;
+  List<Categoria> _categorias = [];
+  List<Producto> _productos = [];
+  List<Promocion> _promociones = [];
+  List<ItemCarrito> _carrito = [];
+  List<Direccion> _direcciones = [];
+  List<Pedido> _pedidos = [];
+  List<DetallePedido> _detalles = [];
+  List<AvisoDisponibilidad> _avisos = [];
+  String? _direccionId;
+  String? _categoriaId;
+
+  void _iniciar(Cliente cliente) {
+    final esDemo = cliente.id == clienteDemo.id;
+    _cliente = cliente;
+    _categorias = datosCategorias();
+    _productos = datosProductos();
+    _promociones = datosPromociones();
+    _carrito = [];
+    _avisos = [];
+    _direcciones = esDemo ? datosDirecciones() : [];
+    _pedidos = esDemo ? datosPedidos() : [];
+    _detalles = esDemo ? datosDetalles() : [];
+    _direccionId = _direcciones.isEmpty ? null : _direcciones.first.id;
+  }
+
+  String _nuevoId() => DateTime.now().microsecondsSinceEpoch.toString();
+
+  // ---------- datos derivados ----------
+
+  Direccion? _direccionActual() {
+    for (final direccion in _direcciones) {
+      if (direccion.id == _direccionId) {
+        return direccion;
+      }
+    }
+    return null;
+  }
+
+  /// Regla definida: ciudad de la dirección elegida y fecha dentro del rango.
+  List<Promocion> _promocionesVisibles() {
+    final direccion = _direccionActual();
+    final visibles = <Promocion>[];
+    if (direccion == null) {
+      return visibles;
+    }
+    final ahora = DateTime.now();
+    for (final promocion in _promociones) {
+      if (promocion.ciudad == direccion.ciudad &&
+          !ahora.isBefore(promocion.fechaInicio) &&
+          !ahora.isAfter(promocion.fechaFin)) {
+        visibles.add(promocion);
+      }
+    }
+    return visibles;
+  }
+
+  List<Producto> _productosRescate() {
+    final rescate = <Producto>[];
+    for (final producto in _productos) {
+      if (producto.esRescate) {
+        rescate.add(producto);
+      }
+    }
+    return rescate;
+  }
+
+  /// Sin filtro, el catálogo no repite los productos de la sección de rescate.
+  List<Producto> _productosCatalogo() {
+    final lista = <Producto>[];
+    for (final producto in _productos) {
+      if (_categoriaId == null) {
+        if (!producto.esRescate) {
+          lista.add(producto);
+        }
+      } else if (producto.categoriaId == _categoriaId) {
+        lista.add(producto);
+      }
+    }
+    return lista;
+  }
+
+  bool _tieneAviso(String productoId) {
+    for (final aviso in _avisos) {
+      if (aviso.productoId == productoId) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  EstadoDirecciones _estadoDirecciones() {
+    return EstadoDirecciones(
+      direcciones: List.of(_direcciones),
+      seleccionadaId: _direccionId,
+    );
+  }
+
+  // ---------- catálogo y producto ----------
+
+  void _filtrarCategoria(String? id) {
+    setState(() {
+      _categoriaId = id;
+    });
+  }
+
+  void _agregarAlCarrito(Producto producto, int cantidad) {
+    if (producto.agotado) {
+      return;
+    }
+    setState(() {
+      var indice = -1;
+      for (var i = 0; i < _carrito.length; i++) {
+        if (_carrito[i].productoId == producto.id) {
+          indice = i;
+        }
+      }
+      if (indice == -1) {
+        _carrito.add(ItemCarrito(
+          id: _nuevoId(),
+          clienteId: _cliente!.id,
+          productoId: producto.id,
+          cantidad: cantidad > producto.stock ? producto.stock : cantidad,
+        ));
+      } else {
+        final nueva = _carrito[indice].cantidad + cantidad;
+        _carrito[indice] = _carrito[indice].copyWith(
+          cantidad: nueva > producto.stock ? producto.stock : nueva,
+        );
+      }
+    });
+  }
+
+  void _alternarAviso(Producto producto) {
+    setState(() {
+      for (var i = 0; i < _avisos.length; i++) {
+        if (_avisos[i].productoId == producto.id) {
+          _avisos.removeAt(i);
+          return;
+        }
+      }
+      _avisos.add(AvisoDisponibilidad(
+        id: _nuevoId(),
+        clienteId: _cliente!.id,
+        productoId: producto.id,
+        fechaSolicitud: DateTime.now(),
+      ));
+    });
+  }
+
+  void _quitarAviso(AvisoDisponibilidad aviso) {
+    setState(() {
+      _avisos.remove(aviso);
+    });
+  }
+
+  Future<void> _abrirProducto(Producto producto) async {
+    final result = await Navigator.pushNamed(
+      context,
+      '/producto',
+      arguments: ProductoDetalleArgs(
+        producto: producto,
+        avisado: _tieneAviso(producto.id),
+      ),
+    );
+    if (result is ResultadoDetalle) {
+      if (result.accion == 'agregar') {
+        _agregarAlCarrito(producto, result.cantidad);
+      } else {
+        _alternarAviso(producto);
+      }
+    }
+  }
+
+  // ---------- carrito ----------
+
+  List<ItemCarrito> _cambiarCantidad(String itemId, int delta) {
+    setState(() {
+      for (var i = 0; i < _carrito.length; i++) {
+        if (_carrito[i].id == itemId) {
+          final producto = buscarProducto(_productos, _carrito[i].productoId);
+          final nueva = _carrito[i].cantidad + delta;
+          if (nueva >= 1 && nueva <= producto.stock) {
+            _carrito[i] = _carrito[i].copyWith(cantidad: nueva);
+          }
+        }
+      }
+    });
+    return List.of(_carrito);
+  }
+
+  List<ItemCarrito> _quitarItem(String itemId) {
+    setState(() {
+      for (var i = 0; i < _carrito.length; i++) {
+        if (_carrito[i].id == itemId) {
+          _carrito.removeAt(i);
+          break;
+        }
+      }
+    });
+    return List.of(_carrito);
+  }
+
+  void _abrirCarrito() {
+    Navigator.pushNamed(
+      context,
+      '/carrito',
+      arguments: CarritoArgs(
+        clienteId: _cliente!.id,
+        items: List.of(_carrito),
+        productos: _productos,
+        direcciones: _estadoDirecciones(),
+        onCambiarCantidad: (itemId, delta) => _cambiarCantidad(itemId, delta),
+        onQuitar: (itemId) => _quitarItem(itemId),
+        onSeleccionarDireccion: (id) => _seleccionarDireccion(id),
+        onAgregarDireccion: (direccion) => _agregarDireccion(direccion),
+        onEliminarDireccion: (id) => _eliminarDireccion(id),
+        onConfirmar: () => _confirmarPedido(),
+      ),
+    );
+  }
+
+  /// Convierte el carrito en un pedido "Recibido" con sus renglones.
+  Pedido _confirmarPedido() {
+    var siguiente = 1000;
+    for (final pedido in _pedidos) {
+      if (pedido.id >= siguiente) {
+        siguiente = pedido.id + 1;
+      }
+    }
+    final nuevosDetalles = <DetallePedido>[];
+    for (final item in _carrito) {
+      final producto = buscarProducto(_productos, item.productoId);
+      nuevosDetalles.add(DetallePedido(
+        id: _nuevoId() + item.id,
+        pedidoId: siguiente,
+        productoId: producto.id,
+        cantidad: item.cantidad,
+        precioUnitario: producto.precioFinal,
+      ));
+    }
+    final pedido = Pedido(
+      id: siguiente,
+      clienteId: _cliente!.id,
+      direccionId: _direccionId!,
+      fecha: DateTime.now(),
+      estado: 'Recibido',
+      total: totalCarrito(_carrito, _productos),
+    );
+    setState(() {
+      _pedidos.insert(0, pedido);
+      _detalles.addAll(nuevosDetalles);
+      _carrito = [];
+      _tab = 1;
+    });
+    return pedido;
+  }
+
+  // ---------- direcciones ----------
+
+  EstadoDirecciones _seleccionarDireccion(String id) {
+    setState(() {
+      _direccionId = id;
+    });
+    return _estadoDirecciones();
+  }
+
+  EstadoDirecciones _agregarDireccion(Direccion direccion) {
+    setState(() {
+      _direcciones.add(direccion);
+      _direccionId = direccion.id;
+    });
+    return _estadoDirecciones();
+  }
+
+  EstadoDirecciones _eliminarDireccion(String id) {
+    setState(() {
+      for (var i = 0; i < _direcciones.length; i++) {
+        if (_direcciones[i].id == id) {
+          _direcciones.removeAt(i);
+          break;
+        }
+      }
+      if (_direccionId == id) {
+        _direccionId = _direcciones.isEmpty ? null : _direcciones.first.id;
+      }
+    });
+    return _estadoDirecciones();
+  }
+
+  Future<void> _abrirAgregarDireccion() async {
+    final result = await Navigator.pushNamed(
+      context,
+      '/agregar-direccion',
+      arguments: _cliente!.id,
+    );
+    if (result is Direccion) {
+      _agregarDireccion(result);
+    }
+  }
+
+  // ---------- pedidos ----------
+
+  /// Regla propuesta: al aceptar, el renglón toma el precio del sustituto y se
+  /// recalcula PEDIDOS.total. Una sustitución rechazada no se cobra.
+  void _responderSustitucion(DetallePedido detalle, bool aceptada) {
+    setState(() {
+      for (var i = 0; i < _detalles.length; i++) {
+        if (_detalles[i].id == detalle.id) {
+          if (aceptada) {
+            final sustituto = buscarProducto(_productos, detalle.sustitutoId!);
+            _detalles[i] = detalle.copyWith(
+              estadoSustitucion: 'Aceptada',
+              precioUnitario: sustituto.precioFinal,
+            );
+          } else {
+            _detalles[i] = detalle.copyWith(estadoSustitucion: 'Rechazada');
+          }
+        }
+      }
+      double total = 0;
+      for (final d in _detalles) {
+        if (d.pedidoId == detalle.pedidoId) {
+          total += d.subtotal;
+        }
+      }
+      for (var i = 0; i < _pedidos.length; i++) {
+        if (_pedidos[i].id == detalle.pedidoId) {
+          _pedidos[i] = _pedidos[i].copyWith(total: total);
+        }
+      }
+    });
+  }
+
+  void _abrirPedido(Pedido pedido) {
+    final detallesPedido = <DetallePedido>[];
+    for (final detalle in _detalles) {
+      if (detalle.pedidoId == pedido.id) {
+        detallesPedido.add(detalle);
+      }
+    }
+    Direccion? direccion;
+    for (final d in _direcciones) {
+      if (d.id == pedido.direccionId) {
+        direccion = d;
+      }
+    }
+    Navigator.pushNamed(
+      context,
+      '/pedido',
+      arguments: PedidoDetalleArgs(
+        pedido: pedido,
+        detalles: detallesPedido,
+        productos: _productos,
+        direccion: direccion,
+      ),
+    );
+  }
+
+  // ---------- perfil ----------
+
+  void _cerrarSesion() {
+    Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_cliente == null) {
+      _iniciar(ModalRoute.of(context)!.settings.arguments as Cliente);
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_titulos[_tab]),
+        actions: [
+          BotonCarrito(
+            unidades: unidadesCarrito(_carrito),
+            onPressed: () => _abrirCarrito(),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: IndexedStack(
+          index: _tab,
+          children: [
+            InicioPage(
+              ciudad: _direccionActual()?.ciudad,
+              promociones: _promocionesVisibles(),
+              categorias: _categorias,
+              categoriaId: _categoriaId,
+              rescate: _productosRescate(),
+              productos: _productosCatalogo(),
+              onCategoria: (id) => _filtrarCategoria(id),
+              onAbrir: (producto) => _abrirProducto(producto),
+              onAgregar: (producto) => _agregarAlCarrito(producto, 1),
+            ),
+            PedidosPage(
+              pedidos: _pedidos,
+              detalles: _detalles,
+              productos: _productos,
+              onAbrir: (pedido) => _abrirPedido(pedido),
+              onResponderSustitucion: (detalle, aceptada) =>
+                  _responderSustitucion(detalle, aceptada),
+            ),
+            PerfilPage(
+              cliente: _cliente!,
+              direcciones: _direcciones,
+              direccionId: _direccionId,
+              avisos: _avisos,
+              productos: _productos,
+              onSeleccionarDireccion: (id) => _seleccionarDireccion(id),
+              onEliminarDireccion: (id) => _eliminarDireccion(id),
+              onAgregarDireccion: () => _abrirAgregarDireccion(),
+              onQuitarAviso: (aviso) => _quitarAviso(aviso),
+              onGaleria: () => Navigator.pushNamed(context, '/galeria'),
+              onCerrarSesion: () => _cerrarSesion(),
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: BarraNavegacion(
+        indice: _tab,
+        onTap: (i) => setState(() {
+          _tab = i;
+        }),
+      ),
+    );
+  }
+}
