@@ -1,6 +1,6 @@
 # Avance de la implementación · NevaraFresh · App de Domicilios
 
-Actualizado: 2026-11-30 · Hechas: 7 de 19
+Actualizado: 2026-11-30 · Hechas: 8 de 19
 
 Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `sdd-implementar` (`[x]`). Una tarea se marca cuando pasa `flutter analyze` sin errores. La prueba a mano la haces tú: si falla, desmárcala y vuelve a pedirla.
 
@@ -24,11 +24,11 @@ Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `s
 ## TS-03 · Catálogo de productos frescos
 
 - [x] **T-07** Agregar `fromMap`, `toMap` y `copyWith` a `Categoria`, `Producto` y `Promocion`, e implementar `obtenerCategorias`, `obtenerProductos`, `obtenerPromociones` y `urlImagenProducto` en `CatalogoService` · CA-1, CA-2, CA-3, CA-4 · depende de: T-01
-- [ ] **T-08** Conectar `HomeScreen`, `InicioPage` y `ProductoCard` a `CatalogoService` con estado cargando/error y reintentar, distintivo "Agotado" y ocultamiento de secciones si su tabla viene vacía · CA-1, CA-2, CA-3, CA-4 · depende de: T-07
+- [x] **T-08** Conectar `HomeScreen`, `InicioPage` y `ProductoCard` a `CatalogoService` con estado cargando/error y reintentar, distintivo "Agotado" y ocultamiento de secciones si su tabla viene vacía · CA-1, CA-2, CA-3, CA-4 · depende de: T-07
 
 ## TS-04 · Detalle de producto fresco
 
-- [ ] **T-09** Agregar `fromMap`, `toMap` y `copyWith` a `AvisoDisponibilidad`, e implementar `obtenerProducto`, `obtenerAvisos`, `crearAviso` y `eliminarAviso` en `CatalogoService` · CA-1, CA-2, CA-3 · depende de: T-07
+- [] **T-09** Agregar `fromMap`, `toMap` y `copyWith` a `AvisoDisponibilidad`, e implementar `obtenerProducto`, `obtenerAvisos`, `crearAviso` y `eliminarAviso` en `CatalogoService` · CA-1, CA-2, CA-3 · depende de: T-07
 - [ ] **T-10** Actualizar `ProductoDetalleScreen` y `HomeScreen` para consultar el producto en vivo, mantener deshabilitada la compra si está agotado, mostrar cargando/error con volver y persistir avisos · CA-1, CA-2, CA-3 · depende de: T-08, T-09
 
 ## TS-05 · Carrito de compras

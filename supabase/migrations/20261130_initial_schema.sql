@@ -113,3 +113,14 @@ from (values
   ('Panadería', 'Pan francés', '6 unidades', 'Pan francés recién horneado', 7200, 25)
 ) as p(categoria, nombre, presentacion, descripcion, precio, stock)
 join public.categorias c on c.nombre = p.categoria;
+
+update public.productos set imagen = case nombre
+  when 'Manzana roja' then '🍎'
+  when 'Banano' then '🍌'
+  when 'Fresa' then '🍓'
+  when 'Tomate chonto' then '🍅'
+  when 'Zanahoria' then '🥕'
+  when 'Pechuga de pollo' then '🍗'
+  when 'Carne molida de res' then '🥩'
+  when 'Pan francés' then '🥖'
+end;

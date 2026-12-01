@@ -41,6 +41,16 @@ class CatalogoService {
     return _client.storage.from('productos').getPublicUrl(limpia);
   }
 
+  /// `true` si `imagen` es una ruta de archivo (por ejemplo `fresa.jpg`) y no un emoji.
+  static bool esArchivoImagen(String? imagen) {
+    final valor = (imagen ?? '').trim().toLowerCase();
+    return valor.endsWith('.jpg') ||
+        valor.endsWith('.jpeg') ||
+        valor.endsWith('.png') ||
+        valor.endsWith('.webp') ||
+        valor.endsWith('.gif');
+  }
+
   /// Devuelve un mensaje legible para errores al consultar el catálogo.
   static String mensajeError(Object error) {
     if (error is PostgrestException) {

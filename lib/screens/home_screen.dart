@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -21,13 +22,19 @@ import 'package:nevarapp/pages/pedidos_page.dart';
 import 'package:nevarapp/pages/perfil_page.dart';
 import 'package:nevarapp/screens/arranque_screen.dart';
 import 'package:nevarapp/services/auth_service.dart';
+import 'package:nevarapp/services/catalogo_service.dart';
 
 /// Screen anfitriona: guarda todos los datos de la app (en memoria) y
 /// aloja las tres Pages. Las Pages reportan hacia arriba con callbacks.
 class HomeScreen extends StatefulWidget {
   final AuthService authService;
+  final CatalogoService catalogoService;
 
-  const HomeScreen({super.key, this.authService = const AuthService()});
+  const HomeScreen({
+    super.key,
+    this.authService = const AuthService(),
+    this.catalogoService = const CatalogoService(),
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -39,6 +46,8 @@ class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0;
   bool _cerrandoSesion = false;
   bool _cargandoFoto = false;
+  bool _cargandoCatalogo = true;
+  String? _errorCatalogo;
   Cliente? _cliente;
   List<Categoria> _categorias = [];
   List<Producto> _productos = [];
@@ -54,15 +63,62 @@ class _HomeScreenState extends State<HomeScreen> {
   void _iniciar(Cliente cliente) {
     final esDemo = cliente.id == clienteDemo.id;
     _cliente = cliente;
-    _categorias = datosCategorias();
-    _productos = datosProductos();
-    _promociones = datosPromociones();
+    // El catálogo ya no sale de datos simulados: se consulta en Supabase.
+    _categorias = [];
+    _productos = [];
+    _promociones = [];
+    _cargandoCatalogo = true;
+    _errorCatalogo = null;
     _carrito = [];
     _avisos = [];
     _direcciones = esDemo ? datosDirecciones() : [];
     _pedidos = esDemo ? datosPedidos() : [];
     _detalles = esDemo ? datosDetalles() : [];
     _direccionId = _direcciones.isEmpty ? null : _direcciones.first.id;
+    unawaited(_cargarCatalogo());
+  }
+
+  /// Consulta categorías, productos y promociones en Supabase (T-08).
+  Future<void> _cargarCatalogo() async {
+    try {
+      final categorias = await widget.catalogoService.obtenerCategorias();
+      final productos = await widget.catalogoService.obtenerProductos();
+      final promociones = await widget.catalogoService.obtenerPromociones();
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _categorias = categorias;
+        _productos = productos;
+        _promociones = promociones;
+        _cargandoCatalogo = false;
+        _errorCatalogo = null;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _errorCatalogo = CatalogoService.mensajeError(error);
+        _cargandoCatalogo = false;
+      });
+    }
+  }
+
+  void _reintentarCatalogo() {
+    setState(() {
+      _cargandoCatalogo = true;
+      _errorCatalogo = null;
+    });
+    unawaited(_cargarCatalogo());
+  }
+
+  /// URL pública si `imagen` es una ruta de archivo en Storage; `null` si es un emoji.
+  String? _urlImagen(Producto producto) {
+    if (!CatalogoService.esArchivoImagen(producto.imagen)) {
+      return null;
+    }
+    return widget.catalogoService.urlImagenProducto(producto.imagen);
   }
 
   String _nuevoId() => DateTime.now().microsecondsSinceEpoch.toString();
@@ -540,6 +596,10 @@ class _HomeScreenState extends State<HomeScreen> {
               onCategoria: (id) => _filtrarCategoria(id),
               onAbrir: (producto) => _abrirProducto(producto),
               onAgregar: (producto) => _agregarAlCarrito(producto, 1),
+              cargando: _cargandoCatalogo,
+              error: _errorCatalogo,
+              onReintentar: () => _reintentarCatalogo(),
+              urlImagen: (producto) => _urlImagen(producto),
             ),
             PedidosPage(
               pedidos: _pedidos,

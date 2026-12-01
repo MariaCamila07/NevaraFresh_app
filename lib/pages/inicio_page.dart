@@ -16,6 +16,10 @@ class InicioPage extends StatelessWidget {
   final String? categoriaId;
   final List<Producto> rescate;
   final List<Producto> productos;
+  final bool cargando;
+  final String? error;
+  final Function() onReintentar;
+  final String? Function(Producto) urlImagen;
   final Function(String?) onCategoria;
   final Function(Producto) onAbrir;
   final Function(Producto) onAgregar;
@@ -28,6 +32,10 @@ class InicioPage extends StatelessWidget {
     required this.categoriaId,
     required this.rescate,
     required this.productos,
+    required this.cargando,
+    required this.error,
+    required this.onReintentar,
+    required this.urlImagen,
     required this.onCategoria,
     required this.onAbrir,
     required this.onAgregar,
@@ -35,6 +43,29 @@ class InicioPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (cargando) {
+      return const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 12),
+            Text('Cargando catálogo...'),
+          ],
+        ),
+      );
+    }
+    final mensajeError = error;
+    if (mensajeError != null) {
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: EstadoVista(
+          tipo: 'error',
+          mensaje: mensajeError,
+          onReintentar: () => onReintentar(),
+        ),
+      );
+    }
     final ciudadActual = ciudad;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
@@ -49,12 +80,14 @@ class InicioPage extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           for (final promocion in promociones) BannerPromocion(promocion: promocion),
-          const SeccionTitulo(titulo: 'Categorías'),
-          BarraCategorias(
-            categorias: categorias,
-            seleccionadaId: categoriaId,
-            onSeleccionar: (id) => onCategoria(id),
-          ),
+          if (categorias.isNotEmpty) ...[
+            const SeccionTitulo(titulo: 'Categorías'),
+            BarraCategorias(
+              categorias: categorias,
+              seleccionadaId: categoriaId,
+              onSeleccionar: (id) => onCategoria(id),
+            ),
+          ],
           if (rescate.isNotEmpty && categoriaId == null) ...[
             const SeccionTitulo(
               titulo: 'Rescate de frescos',
@@ -63,17 +96,24 @@ class InicioPage extends StatelessWidget {
             for (final producto in rescate)
               ProductoCard(
                 producto: producto,
+                urlImagen: urlImagen(producto),
                 onTap: () => onAbrir(producto),
                 onAgregar: () => onAgregar(producto),
               ),
           ],
           SeccionTitulo(titulo: categoriaId == null ? 'Productos' : 'Productos de la categoría'),
           if (productos.isEmpty)
-            const EstadoVista(tipo: 'vacio', mensaje: 'No hay productos en esta categoría')
+            EstadoVista(
+              tipo: 'vacio',
+              mensaje: categoriaId == null
+                  ? 'No hay productos disponibles por ahora'
+                  : 'No hay productos en esta categoría',
+            )
           else
             for (final producto in productos)
               ProductoCard(
                 producto: producto,
+                urlImagen: urlImagen(producto),
                 onTap: () => onAbrir(producto),
                 onAgregar: () => onAgregar(producto),
               ),

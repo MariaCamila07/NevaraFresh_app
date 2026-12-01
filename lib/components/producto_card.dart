@@ -7,15 +7,42 @@ import 'package:nevarapp/models/producto.dart';
 /// Tarjeta de un producto del catálogo.
 class ProductoCard extends StatelessWidget {
   final Producto producto;
+
+  /// URL pública si la imagen está en Storage; `null` si `imagen` es un emoji.
+  final String? urlImagen;
   final Function() onTap;
   final Function() onAgregar;
 
   const ProductoCard({
     super.key,
     required this.producto,
+    this.urlImagen,
     required this.onTap,
     required this.onAgregar,
   });
+
+  Widget _imagen() {
+    final url = urlImagen;
+    if (url != null) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Image.network(
+          url,
+          width: 72,
+          height: 72,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) => const Icon(
+            Icons.image_not_supported_outlined,
+            color: Colors.black38,
+          ),
+        ),
+      );
+    }
+    if (producto.imagen.isEmpty) {
+      return const Icon(Icons.eco_outlined, color: verde);
+    }
+    return Text(producto.imagen, style: const TextStyle(fontSize: 36));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +63,7 @@ class ProductoCard extends StatelessWidget {
                 color: verdeClaro,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Text(producto.imagen, style: const TextStyle(fontSize: 36)),
+              child: _imagen(),
             ),
             const SizedBox(width: 12),
             Expanded(
