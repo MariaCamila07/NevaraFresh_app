@@ -195,7 +195,26 @@ void main() {
         if (req.uri.path == '/rest/v1/productos') {
           req.response.write(jsonEncode(productosDb));
         } else if (req.uri.path == '/rest/v1/pedidos') {
-          if (req.method == 'POST') {
+          if (req.method == 'GET') {
+            req.response.write(jsonEncode([
+              {
+                'id': 1002,
+                'cliente_id': 'cli-1',
+                'direccion_id': 'dir-1',
+                'fecha': '2026-11-30T23:30:00Z',
+                'estado': 'Recibido',
+                'total': 17800,
+              },
+              {
+                'id': 1001,
+                'cliente_id': 'cli-1',
+                'direccion_id': 'dir-1',
+                'fecha': '2026-11-29T10:00:00Z',
+                'estado': 'Entregado',
+                'total': 8900,
+              },
+            ]));
+          } else if (req.method == 'POST') {
             final payload = jsonDecode(body) as Map<String, dynamic>;
             req.response.statusCode = HttpStatus.created;
             req.response.write(jsonEncode({
@@ -206,11 +225,27 @@ void main() {
               'estado': payload['estado'],
               'total': payload['total'],
             }));
+          } else if (req.method == 'PATCH') {
+            req.response.statusCode = HttpStatus.noContent;
           } else if (req.method == 'DELETE') {
             req.response.statusCode = HttpStatus.noContent;
           }
         } else if (req.uri.path == '/rest/v1/detalle_pedido') {
-          if (fallarDetalle) {
+          if (req.method == 'GET') {
+            req.response.write(jsonEncode([
+              {
+                'id': 'dp-1',
+                'pedido_id': 1002,
+                'producto_id': 'prod-1',
+                'cantidad': 2,
+                'precio_unitario': 8900,
+                'sustituto_id': 'prod-2',
+                'estado_sustitucion': 'Pendiente',
+              },
+            ]));
+          } else if (req.method == 'PATCH') {
+            req.response.statusCode = HttpStatus.noContent;
+          } else if (fallarDetalle) {
             req.response.statusCode = HttpStatus.internalServerError;
             req.response.write(jsonEncode({
               'code': 'XX000',
@@ -601,6 +636,117 @@ void main() {
             'DELETE /rest/v1/items_carrito',
           ],
         );
+      },
+    );
+
+    test(
+      'obtenerPedidos consulta pedidos del cliente ordenados por fecha descendente',
+      () async {
+        final pedidos = await service.obtenerPedidos('cli-1');
+
+        expect(pedidos, hasLength(2));
+        expect(pedidos.first.id, 1002);
+        expect(pedidos.last.id, 1001);
+        expect(requests.single.method, 'GET');
+        expect(requests.single.uri.path, '/rest/v1/pedidos');
+        expect(requests.single.uri.queryParameters['cliente_id'], 'eq.cli-1');
+        expect(
+          requests.single.uri.queryParameters['order'],
+          startsWith('fecha.desc'),
+        );
+      },
+    );
+
+    test(
+      'obtenerDetallesPedidos devuelve lista vacía sin consultar si pedidoIds está vacía',
+      () async {
+        final detalles = await service.obtenerDetallesPedidos([]);
+
+        expect(detalles, isEmpty);
+        expect(requests, isEmpty);
+      },
+    );
+
+    test(
+      'obtenerDetallesPedidos consulta detalle_pedido por pedido_id in (...)',
+      () async {
+        final detalles = await service.obtenerDetallesPedidos([1002, 1001]);
+
+        expect(detalles, hasLength(1));
+        expect(detalles.first.id, 'dp-1');
+        expect(detalles.first.pedidoId, 1002);
+        expect(requests.single.method, 'GET');
+        expect(requests.single.uri.path, '/rest/v1/detalle_pedido');
+        expect(
+          requests.single.uri.queryParameters['pedido_id'],
+          'in.(1002,1001)',
+        );
+      },
+    );
+
+    test(
+      'responderSustitucion aceptada actualiza detalle_pedido y total en pedidos',
+      () async {
+        const detalle = DetallePedido(
+          id: 'dp-1',
+          pedidoId: 1002,
+          productoId: 'prod-1',
+          cantidad: 2,
+          precioUnitario: 6500,
+          sustitutoId: 'prod-2',
+          estadoSustitucion: 'Pendiente',
+        );
+
+        await service.responderSustitucion(
+          detalle: detalle,
+          aceptada: true,
+          nuevoTotalPedido: 13000,
+        );
+
+        expect(
+          requests.map((r) => '${r.method} ${r.uri.path}').toList(),
+          ['PATCH /rest/v1/detalle_pedido', 'PATCH /rest/v1/pedidos'],
+        );
+        expect(requests[0].uri.queryParameters['id'], 'eq.dp-1');
+        expect(jsonDecode(requests[0].body), {
+          'estado_sustitucion': 'Aceptada',
+          'precio_unitario': 6500.0,
+          'subtotal': 13000.0,
+        });
+        expect(requests[1].uri.queryParameters['id'], 'eq.1002');
+        expect(jsonDecode(requests[1].body), {'total': 13000.0});
+      },
+    );
+
+    test(
+      'responderSustitucion rechazada registra subtotal 0 y actualiza total en pedidos',
+      () async {
+        const detalle = DetallePedido(
+          id: 'dp-1',
+          pedidoId: 1002,
+          productoId: 'prod-1',
+          cantidad: 2,
+          precioUnitario: 8900,
+          sustitutoId: 'prod-2',
+          estadoSustitucion: 'Pendiente',
+        );
+
+        await service.responderSustitucion(
+          detalle: detalle,
+          aceptada: false,
+          nuevoTotalPedido: 0,
+        );
+
+        expect(
+          requests.map((r) => '${r.method} ${r.uri.path}').toList(),
+          ['PATCH /rest/v1/detalle_pedido', 'PATCH /rest/v1/pedidos'],
+        );
+        expect(jsonDecode(requests[0].body), {
+          'estado_sustitucion': 'Rechazada',
+          'precio_unitario': 8900.0,
+          'subtotal': 0.0,
+        });
+        expect(jsonDecode(requests[1].body), {'total': 0.0});
       },
     );
   });

@@ -1,6 +1,6 @@
 # Avance de la implementación · NevaraFresh · App de Domicilios
 
-Actualizado: 2026-11-30 · Hechas: 10 de 19
+Actualizado: 2026-12-01 · Hechas: 11 de 19
 
 Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `sdd-implementar` (`[x]`). Una tarea se marca cuando pasa `flutter analyze` sin errores. La prueba a mano la haces tú: si falla, desmárcala y vuelve a pedirla.
 
@@ -51,6 +51,7 @@ Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `s
 
 ## TS-08 · Historial y estado de pedidos
 
-- [ ] **T-17** Implementar `obtenerPedidos`, `obtenerDetallesPedidos` y `responderSustitucion` en `PedidoService` ordenando desde el más reciente · CA-1, CA-2, CA-3, CA-4 · depende de: T-15
+- [x] **T-17** Implementar `obtenerPedidos`, `obtenerDetallesPedidos` y `responderSustitucion` en `PedidoService` ordenando desde el más reciente · CA-1, CA-2, CA-3, CA-4 · depende de: T-15
+  - 2026-12-01: implementada con Antigravity a partir de TS-08 (tres métodos y sus pruebas). Revisada y cerrada con asistencia de IA (Claude): se aclaró en el código y en TS-08 cómo usar `responderSustitucion`, y se corrigió la prueba de orden descendente, que fallaba. Verificada con `flutter analyze` y `flutter test` sin errores, ejecutados por la estudiante. Falta la prueba a mano, que depende de T-18.
 - [ ] **T-18** Conectar `HomeScreen`, `PedidosPage` y `PedidoDetalleScreen` a `PedidoService` con estado cargando/error, vacío con enlace al catálogo y ocultamiento de secciones vacías · CA-1, CA-2, CA-3, CA-4 · depende de: T-08, T-16, T-17
 - [ ] **T-19** Retirar el import de `datos_simulados.dart` en `GaleriaScreen`, eliminar `lib/data/datos_simulados.dart` y verificar cero referencias a datos simulados en el proyecto · base · depende de: T-03, T-08, T-18

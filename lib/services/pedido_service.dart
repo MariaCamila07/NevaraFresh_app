@@ -246,6 +246,60 @@ class PedidoService {
     return porId;
   }
 
+  /// Consulta los pedidos de un cliente en `public.pedidos` ordenados del más
+  /// reciente al más antiguo (`fecha` descendente).
+  Future<List<Pedido>> obtenerPedidos(String clienteId) async {
+    final rows = await _client
+        .from('pedidos')
+        .select()
+        .eq('cliente_id', clienteId)
+        .order('fecha', ascending: false);
+    return rows.map(Pedido.fromMap).toList();
+  }
+
+  /// Consulta las líneas de `public.detalle_pedido` asociadas a [pedidoIds].
+  ///
+  /// Si [pedidoIds] está vacía, devuelve una lista vacía sin consultar Supabase.
+  Future<List<DetallePedido>> obtenerDetallesPedidos(List<int> pedidoIds) async {
+    if (pedidoIds.isEmpty) {
+      return [];
+    }
+    final rows = await _client
+        .from('detalle_pedido')
+        .select()
+        .inFilter('pedido_id', pedidoIds);
+    return rows.map(DetallePedido.fromMap).toList();
+  }
+
+  /// Actualiza la respuesta del cliente ante una sustitución en `detalle_pedido`
+  /// y sincroniza el `total` en `pedidos`.
+  ///
+  /// Si se acepta, [detalle] debe traer ya en `precioUnitario` el precio del
+  /// sustituto, y [nuevoTotalPedido] el total recalculado. Son dos escrituras:
+  /// si falla la segunda, repetir la llamada deja ambas consistentes.
+  Future<void> responderSustitucion({
+    required DetallePedido detalle,
+    required bool aceptada,
+    required double nuevoTotalPedido,
+  }) async {
+    final estado = aceptada ? 'Aceptada' : 'Rechazada';
+    final subtotal = aceptada ? detalle.cantidad * detalle.precioUnitario : 0.0;
+
+    await _client
+        .from('detalle_pedido')
+        .update({
+          'estado_sustitucion': estado,
+          'precio_unitario': detalle.precioUnitario,
+          'subtotal': subtotal,
+        })
+        .eq('id', detalle.id);
+
+    await _client
+        .from('pedidos')
+        .update({'total': nuevoTotalPedido})
+        .eq('id', detalle.pedidoId);
+  }
+
   /// Devuelve un mensaje legible para errores al sincronizar el carrito, direcciones o pedidos.
   static String mensajeError(Object error) {
     if (error is PedidoException) {
