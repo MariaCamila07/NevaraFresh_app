@@ -1,6 +1,6 @@
 # Avance de la implementación · NevaraFresh · App de Domicilios
 
-Actualizado: 2026-11-30 · Hechas: 7 de 19
+Actualizado: 2026-11-30 · Hechas: 9 de 19
 
 Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `sdd-implementar` (`[x]`). Una tarea se marca cuando pasa `flutter analyze` sin errores. La prueba a mano la haces tú: si falla, desmárcala y vuelve a pedirla.
 
@@ -33,12 +33,14 @@ Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `s
 
 ## TS-05 · Carrito de compras
 
-- [ ] **T-11** Agregar `fromMap`, `toMap` y `copyWith` a `ItemCarrito` e implementar `obtenerCarrito`, `agregarAlCarrito`, `actualizarCantidadCarrito` y `eliminarItemCarrito` en `PedidoService` · CA-1, CA-2, CA-3, CA-4, CA-5, CA-6 · depende de: T-01, T-07
+- [x] **T-11** Agregar `fromMap`, `toMap` y `copyWith` a `ItemCarrito` e implementar `obtenerCarrito`, `agregarAlCarrito`, `actualizarCantidadCarrito` y `eliminarItemCarrito` en `PedidoService` · CA-1, CA-2, CA-3, CA-4, CA-5, CA-6 · depende de: T-01, T-07
+  - 2026-11-30: implementada con Antigravity a partir de TS-05. Verificada con `flutter analyze` sin errores y `flutter test` (26/26), incluyendo pruebas de `ItemCarrito` (`fromMap`, `toMap`, `copyWith`) y `PedidoService` contra servidor HTTP local verificando `obtenerCarrito`, `agregarAlCarrito` (`upsert` con `on_conflict=cliente_id,producto_id`), `actualizarCantidadCarrito` y `eliminarItemCarrito`.
 - [ ] **T-12** Conectar `HomeScreen` y `CarritoScreen` a `PedidoService` para persistir ítems, bloquear agotados, mantener mínimo 1 unidad, retirar agotados y mostrar estado vacío/cargando/error · CA-1, CA-2, CA-3, CA-4, CA-5, CA-6 · depende de: T-10, T-11
 
 ## TS-06 · Gestión de direcciones de entrega
 
-- [ ] **T-13** Agregar `fromMap`, `toMap` y `copyWith` a `Direccion` e implementar `obtenerDirecciones`, `crearDireccion` y `eliminarDireccion` en `PedidoService` · CA-1, CA-2, CA-4, CA-5, CA-6 · depende de: T-01
+- [x] **T-13** Agregar `fromMap`, `toMap` y `copyWith` a `Direccion` e implementar `obtenerDirecciones`, `crearDireccion` y `eliminarDireccion` en `PedidoService` · CA-1, CA-2, CA-4, CA-5, CA-6 · depende de: T-01
+  - 2026-11-30: implementada con Antigravity a partir de TS-06 (incluyendo manejo de error de llave foránea `23503` al intentar borrar una dirección usada en un pedido). Verificada con `flutter analyze` sin errores y `flutter test` (32/32), incluyendo pruebas de `Direccion` (`fromMap`, `toMap`, `copyWith`) y `PedidoService` contra servidor HTTP local (`obtenerDirecciones`, `crearDireccion`, `eliminarDireccion` y respuesta ante código `23503`).
 - [ ] **T-14** Conectar `HomeScreen`, `DireccionesScreen`, `AgregarDireccionScreen` y `PerfilPage` a `PedidoService` para crear, seleccionar y eliminar direcciones en Supabase, ocultando la lista si viene vacía · CA-1, CA-2, CA-3, CA-4, CA-5, CA-6 · depende de: T-13
 
 ## TS-07 · Resumen y confirmación de pedido
