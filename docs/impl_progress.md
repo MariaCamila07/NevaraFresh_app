@@ -1,6 +1,6 @@
 # Avance de la implementación · NevaraFresh · App de Domicilios
 
-Actualizado: 2026-11-30 · Hechas: 4 de 19
+Actualizado: 2026-11-30 · Hechas: 6 de 19
 
 Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `sdd-implementar` (`[x]`). Una tarea se marca cuando pasa `flutter analyze` sin errores. La prueba a mano la haces tú: si falla, desmárcala y vuelve a pedirla.
 
@@ -17,8 +17,9 @@ Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `s
 
 ## TS-02 · Perfil del cliente
 
-- [ ] **T-05** Agregar `image_picker` en `pubspec.yaml`, configurar permisos de galería en Android e iOS e implementar `actualizarFotoPerfil` y `urlFotoPerfil` en `AuthService` · CA-2, CA-4 · depende de: T-01, T-02
-- [ ] **T-06** Actualizar `EncabezadoPerfil`, `PerfilPage` y `HomeScreen` para mostrar foto desde Storage (o avatar con inicial), cambiar foto desde galería, manejar cancelación, estado cargando y `SnackBar` de error · CA-1, CA-2, CA-3, CA-4 · depende de: T-05
+- [x] **T-05** Agregar `image_picker` en `pubspec.yaml`, configurar permisos de galería en Android e iOS e implementar `actualizarFotoPerfil` y `urlFotoPerfil` en `AuthService` · CA-2, CA-4 · depende de: T-01, T-02
+- [x] **T-06** Actualizar `EncabezadoPerfil`, `PerfilPage` y `HomeScreen` para mostrar foto desde Storage (o avatar con inicial), cambiar foto desde galería, manejar cancelación, estado cargando y `SnackBar` de error · CA-1, CA-2, CA-3, CA-4 · depende de: T-05
+  - 2026-11-30: T-05 y T-06 implementadas con asistencia de IA (Claude) a partir de TS-02. `flutter analyze` sin errores y `flutter test` 12/12. Comprobado en Supabase: archivos en `fotos_perfil` y ruta en `clientes.foto_url`.
 
 ## TS-03 · Catálogo de productos frescos
 

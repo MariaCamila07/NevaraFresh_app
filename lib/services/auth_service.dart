@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:nevarapp/models/cliente.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -78,10 +80,45 @@ class AuthService {
     return Cliente.fromMap(data);
   }
 
+  /// Sube la foto al bucket `fotos_perfil`, guarda su ruta en
+  /// `clientes.foto_url` y devuelve esa ruta.
+  Future<String> actualizarFotoPerfil({
+    required String clienteId,
+    required Uint8List bytes,
+    required String extension,
+  }) async {
+    final ext = extension.toLowerCase();
+    // Nombre nuevo en cada carga para que no se muestre una imagen en caché.
+    final ruta =
+        '$clienteId/avatar_${DateTime.now().millisecondsSinceEpoch}.$ext';
+    await _client.storage.from('fotos_perfil').uploadBinary(
+          ruta,
+          bytes,
+          fileOptions: FileOptions(
+            contentType: 'image/${ext == 'jpg' ? 'jpeg' : ext}',
+          ),
+        );
+    await _client
+        .from('clientes')
+        .update({'foto_url': ruta})
+        .eq('id', clienteId)
+        .select()
+        .single();
+    return ruta;
+  }
+
+  /// URL pública de una foto guardada en el bucket `fotos_perfil`.
+  String urlFotoPerfil(String ruta) {
+    return _client.storage.from('fotos_perfil').getPublicUrl(ruta);
+  }
+
   /// Devuelve un mensaje legible para errores de autenticación o red.
   static String mensajeError(Object error) {
     if (error is AuthException) {
       return error.message;
+    }
+    if (error is StorageException) {
+      return 'No se pudo subir la foto. Intenta de nuevo.';
     }
     if (error is PostgrestException) {
       return 'No se pudo guardar tu perfil. Intenta de nuevo.';

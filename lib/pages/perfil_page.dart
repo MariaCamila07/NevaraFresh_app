@@ -15,6 +15,9 @@ import 'package:nevarapp/models/producto.dart';
 /// Perfil: datos del cliente, direcciones, avisos y cerrar sesión.
 class PerfilPage extends StatelessWidget {
   final Cliente cliente;
+  final String? fotoUrl;
+  final bool cargandoFoto;
+  final Function() onCambiarFoto;
   final List<Direccion> direcciones;
   final String? direccionId;
   final List<AvisoDisponibilidad> avisos;
@@ -29,6 +32,9 @@ class PerfilPage extends StatelessWidget {
   const PerfilPage({
     super.key,
     required this.cliente,
+    required this.fotoUrl,
+    required this.cargandoFoto,
+    required this.onCambiarFoto,
     required this.direcciones,
     required this.direccionId,
     required this.avisos,
@@ -48,7 +54,12 @@ class PerfilPage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          EncabezadoPerfil(cliente: cliente),
+          EncabezadoPerfil(
+            cliente: cliente,
+            fotoUrl: fotoUrl,
+            cargandoFoto: cargandoFoto,
+            onCambiarFoto: onCambiarFoto,
+          ),
           const SeccionTitulo(titulo: 'Mis direcciones'),
           if (direcciones.isEmpty)
             const EstadoVista(tipo: 'vacio', mensaje: 'Aún no tienes direcciones')

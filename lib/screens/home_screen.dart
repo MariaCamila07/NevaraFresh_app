@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:nevarapp/components/barra_navegacion.dart';
 import 'package:nevarapp/components/boton_carrito.dart';
 import 'package:nevarapp/core/calculos.dart';
@@ -35,6 +38,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   int _tab = 0;
   bool _cerrandoSesion = false;
+  bool _cargandoFoto = false;
   Cliente? _cliente;
   List<Categoria> _categorias = [];
   List<Producto> _productos = [];
@@ -396,6 +400,75 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // ---------- perfil ----------
 
+  Future<void> _cambiarFoto() async {
+    if (_cargandoFoto) {
+      return;
+    }
+    Uint8List bytes;
+    String extension;
+    try {
+      final archivo = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 800,
+        imageQuality: 85,
+      );
+      // Cancelar la selección deja la foto como estaba.
+      if (archivo == null) {
+        return;
+      }
+      bytes = await archivo.readAsBytes();
+      final partes = archivo.name.split('.');
+      extension = partes.length > 1 ? partes.last : 'jpg';
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo abrir la imagen.')),
+        );
+      }
+      return;
+    }
+    await _subirFoto(bytes, extension);
+  }
+
+  Future<void> _subirFoto(Uint8List bytes, String extension) async {
+    if (!mounted || _cargandoFoto) {
+      return;
+    }
+    setState(() {
+      _cargandoFoto = true;
+    });
+    try {
+      final ruta = await widget.authService.actualizarFotoPerfil(
+        clienteId: _cliente!.id,
+        bytes: bytes,
+        extension: extension,
+      );
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _cliente = _cliente!.copyWith(fotoUrl: ruta);
+        _cargandoFoto = false;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _cargandoFoto = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AuthService.mensajeError(error)),
+          action: SnackBarAction(
+            label: 'Reintentar',
+            onPressed: () => _subirFoto(bytes, extension),
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> _cerrarSesion() async {
     if (_cerrandoSesion) {
       return;
@@ -478,6 +551,11 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             PerfilPage(
               cliente: _cliente!,
+              fotoUrl: _cliente!.fotoUrl == null
+                  ? null
+                  : widget.authService.urlFotoPerfil(_cliente!.fotoUrl!),
+              cargandoFoto: _cargandoFoto,
+              onCambiarFoto: () => _cambiarFoto(),
               direcciones: _direcciones,
               direccionId: _direccionId,
               avisos: _avisos,
