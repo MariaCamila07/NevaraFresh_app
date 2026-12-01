@@ -1,6 +1,6 @@
 # Avance de la implementación · NevaraFresh · App de Domicilios
 
-Actualizado: 2026-11-30 · Hechas: 3 de 19
+Actualizado: 2026-11-30 · Hechas: 7 de 19
 
 Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `sdd-implementar` (`[x]`). Una tarea se marca cuando pasa `flutter analyze` sin errores. La prueba a mano la haces tú: si falla, desmárcala y vuelve a pedirla.
 
@@ -12,16 +12,18 @@ Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `s
 
 - [x] **T-02** Implementar `fromMap`, `toMap` y `copyWith` en `Cliente` y los métodos `signIn`, `signUp` (Auth + inserción en `clientes` con el `uuid`), `signOut` y `obtenerPerfil` en `AuthService` · CA-1, CA-2, CA-4, CA-5, CA-6, CA-7 · depende de: T-01
 - [x] **T-03** Conectar `LoginScreen` y `RegistroScreen` a `AuthService` con validación de campos, estado cargando, errores visibles y sin referencias a `datos_simulados.dart` · CA-1, CA-2, CA-3, CA-4, CA-5, CA-6 · depende de: T-02
-- [ ] **T-04** Conectar el cierre de sesión en `HomeScreen` con `AuthService.signOut()` y resolver la ruta inicial en `lib/main.dart` según sesión activa · CA-7 · depende de: T-02
+- [x] **T-04** Conectar el cierre de sesión en `HomeScreen` con `AuthService.signOut()` y resolver la ruta inicial en `lib/main.dart` según sesión activa · CA-7 · depende de: T-02
+  - 2026-11-30: implementada con asistencia de IA (Claude) a partir de TS-01. Verificada: `flutter analyze` sin errores, `flutter test` 10/10 y prueba manual en Chrome (ingreso, recarga con sesión, cierre y recarga sin sesión). En la prueba, recargar mostró un error por falta de argumentos en `/home`; se corrigió en `HomeScreen`.
 
 ## TS-02 · Perfil del cliente
 
-- [ ] **T-05** Agregar `image_picker` en `pubspec.yaml`, configurar permisos de galería en Android e iOS e implementar `actualizarFotoPerfil` y `urlFotoPerfil` en `AuthService` · CA-2, CA-4 · depende de: T-01, T-02
-- [ ] **T-06** Actualizar `EncabezadoPerfil`, `PerfilPage` y `HomeScreen` para mostrar foto desde Storage (o avatar con inicial), cambiar foto desde galería, manejar cancelación, estado cargando y `SnackBar` de error · CA-1, CA-2, CA-3, CA-4 · depende de: T-05
+- [x] **T-05** Agregar `image_picker` en `pubspec.yaml`, configurar permisos de galería en Android e iOS e implementar `actualizarFotoPerfil` y `urlFotoPerfil` en `AuthService` · CA-2, CA-4 · depende de: T-01, T-02
+- [x] **T-06** Actualizar `EncabezadoPerfil`, `PerfilPage` y `HomeScreen` para mostrar foto desde Storage (o avatar con inicial), cambiar foto desde galería, manejar cancelación, estado cargando y `SnackBar` de error · CA-1, CA-2, CA-3, CA-4 · depende de: T-05
+  - 2026-11-30: T-05 y T-06 implementadas con asistencia de IA (Claude) a partir de TS-02. `flutter analyze` sin errores y `flutter test` 12/12. Comprobado en Supabase: archivos en `fotos_perfil` y ruta en `clientes.foto_url`.
 
 ## TS-03 · Catálogo de productos frescos
 
-- [ ] **T-07** Agregar `fromMap`, `toMap` y `copyWith` a `Categoria`, `Producto` y `Promocion`, e implementar `obtenerCategorias`, `obtenerProductos`, `obtenerPromociones` y `urlImagenProducto` en `CatalogoService` · CA-1, CA-2, CA-3, CA-4 · depende de: T-01
+- [x] **T-07** Agregar `fromMap`, `toMap` y `copyWith` a `Categoria`, `Producto` y `Promocion`, e implementar `obtenerCategorias`, `obtenerProductos`, `obtenerPromociones` y `urlImagenProducto` en `CatalogoService` · CA-1, CA-2, CA-3, CA-4 · depende de: T-01
 - [ ] **T-08** Conectar `HomeScreen`, `InicioPage` y `ProductoCard` a `CatalogoService` con estado cargando/error y reintentar, distintivo "Agotado" y ocultamiento de secciones si su tabla viene vacía · CA-1, CA-2, CA-3, CA-4 · depende de: T-07
 
 ## TS-04 · Detalle de producto fresco

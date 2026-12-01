@@ -1,7 +1,7 @@
 ---
 id: TS-02
 titulo: Perfil del cliente
-version: 0.1.0
+version: 0.2.0
 fecha: 2026-11-30
 estado: borrador
 funcional: F-02 0.2.0
@@ -20,8 +20,8 @@ Muestra el perfil del cliente cargado desde `public.clientes` y permite seleccio
 ## Piezas
 
 - `pubspec.yaml` · **cambia** · agrega `image_picker` **(T-05)**.
-- `android/app/src/main/AndroidManifest.xml` y `ios/Runner/Info.plist` · **cambia** · declara permisos de galería (`NSPhotoLibraryUsageDescription` en iOS; `READ_MEDIA_IMAGES` / acceso de galería en Android según SDK) **(T-05)**.
-- `lib/services/auth_service.dart` · **cambia** · agrega `actualizarFotoPerfil({required String clienteId, required List<int> bytes, required String extension}) → Future<String>` (sube a `fotos_perfil` y actualiza `clientes.foto_url` con la ruta) y `urlFotoPerfil(String ruta) → String` **(T-05)**.
+- `android/app/src/main/AndroidManifest.xml` y `ios/Runner/Info.plist` · **cambia** · iOS declara `NSPhotoLibraryUsageDescription`; Android no requiere permiso de galería porque `image_picker` usa el selector del sistema **(T-05)**.
+- `lib/services/auth_service.dart` · **cambia** · agrega `actualizarFotoPerfil({required String clienteId, required Uint8List bytes, required String extension}) → Future<String>` (sube a `fotos_perfil` y actualiza `clientes.foto_url` con la ruta) y `urlFotoPerfil(String ruta) → String` **(T-05)**.
 - `lib/components/encabezado_perfil.dart` · **cambia** · recibe `String? fotoUrl`, `bool cargandoFoto` y `Function()? onCambiarFoto`; muestra `Image.network` cuando hay foto o el círculo con inicial si está vacía, más indicador de carga durante la subida **(T-06)**.
 - `lib/pages/perfil_page.dart` · **cambia** · propaga `fotoUrl`, `cargandoFoto` y `onCambiarFoto` a `EncabezadoPerfil` y oculta secciones cuya tabla venga vacía (`direcciones` o `avisos`) cuando corresponda **(T-06)**.
 - `lib/screens/home_screen.dart` · **cambia** · usa `ImagePicker().pickImage(source: ImageSource.gallery)`, llama a `AuthService.actualizarFotoPerfil`, actualiza `_cliente = _cliente!.copyWith(fotoUrl: ...)` y muestra `SnackBar` si falla **(T-06)**.
@@ -40,7 +40,8 @@ Muestra el perfil del cliente cargado desde `public.clientes` y permite seleccio
 
 - `image_picker` · selección de imagen desde la galería del dispositivo.
   - iOS (`ios/Runner/Info.plist`): agregar `NSPhotoLibraryUsageDescription`.
-  - Android (`android/app/src/main/AndroidManifest.xml`): compatibilidad con Android Photo Picker / permisos de lectura de imágenes.
+  - Android: sin permisos adicionales (selector de fotos del sistema).
+  - La imagen se pide con `maxWidth: 800` e `imageQuality: 85`.
 
 ## Tareas
 
@@ -51,8 +52,9 @@ Muestra el perfil del cliente cargado desde `public.clientes` y permite seleccio
 
 ## Preguntas abiertas
 
-- ¿Se definirá un tamaño máximo en MB o redimensionamiento (`maxWidth`/`imageQuality`) al seleccionar la foto con `image_picker`?
+- Las fotos anteriores quedan en el bucket (no hay política de borrado).
 
 ## Historial
 
+- 0.2.0 · 2026-11-30 · T-05/T-06: sin permiso en Android, redimensionamiento al elegir y `Uint8List` para los bytes.
 - 0.1.0 · 2026-11-30 · Primera versión técnica basada en `F-02` `0.2.0`.
