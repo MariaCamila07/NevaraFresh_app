@@ -1,6 +1,6 @@
 # Avance de la implementación · NevaraFresh · App de Domicilios
 
-Actualizado: 2026-11-30 · Hechas: 9 de 19
+Actualizado: 2026-11-30 · Hechas: 10 de 19
 
 Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `sdd-implementar` (`[x]`). Una tarea se marca cuando pasa `flutter analyze` sin errores. La prueba a mano la haces tú: si falla, desmárcala y vuelve a pedirla.
 
@@ -45,7 +45,8 @@ Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `s
 
 ## TS-07 · Resumen y confirmación de pedido
 
-- [ ] **T-15** Agregar `fromMap`, `toMap` y `copyWith` a `Pedido` y `DetallePedido`, e implementar `crearPedido` en `PedidoService` validando stock vigente y vaciando `items_carrito` · CA-1, CA-2, CA-3, CA-4 · depende de: T-11, T-13
+- [x] **T-15** Agregar `fromMap`, `toMap` y `copyWith` a `Pedido` y `DetallePedido`, e implementar `crearPedido` en `PedidoService` validando stock vigente y vaciando `items_carrito` · CA-1, CA-2, CA-3, CA-4 · depende de: T-11, T-13
+  - 2026-11-30: implementada con Antigravity a partir de TS-07 (sin descontar `productos.stock`, borrando el pedido creado si falla `detalle_pedido` y vaciando `items_carrito` solo cuando todo sale bien). En revisión se detectó el riesgo de crear pedidos duplicados si fallaba el borrado de `items_carrito` tras guardar `pedidos` y `detalle_pedido`; se corrigió para devolver el pedido exitoso con `carritoVaciado: false` sin lanzar error para que T-16 limpie el carrito. Verificada con `flutter analyze` sin errores y `flutter test` (38/38), incluyendo pruebas de `Pedido`, `DetallePedido` (`toMap` con `subtotal`) y `PedidoService.crearPedido` contra servidor HTTP local (flujo exitoso, bloqueo por `stock == 0`, compensación al fallar `detalle_pedido` y retorno exitoso con `carritoVaciado: false` al fallar el borrado de `items_carrito`).
 - [ ] **T-16** Conectar `CarritoScreen`, `HomeScreen` y `PedidoConfirmadoScreen` a `PedidoService.crearPedido` bloqueando confirmación con agotados, previniendo duplicados y manejando errores · CA-1, CA-2, CA-3, CA-4 · depende de: T-12, T-14, T-15
 
 ## TS-08 · Historial y estado de pedidos

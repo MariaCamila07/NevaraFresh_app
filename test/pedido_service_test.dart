@@ -2,8 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nevarapp/models/detalle_pedido.dart';
 import 'package:nevarapp/models/direccion.dart';
 import 'package:nevarapp/models/item_carrito.dart';
+import 'package:nevarapp/models/pedido.dart';
 import 'package:nevarapp/services/pedido_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -84,14 +86,101 @@ void main() {
     });
   });
 
+  group('Pedido y DetallePedido', () {
+    test('Pedido fromMap, toMap y copyWith mapean columnas de public.pedidos', () {
+      final fecha = DateTime(2026, 11, 30, 14, 30);
+      final pedido = Pedido.fromMap({
+        'id': 1042,
+        'cliente_id': 'cli-1',
+        'direccion_id': 'dir-1',
+        'fecha': fecha.toIso8601String(),
+        'estado': 'Recibido',
+        'total': 17800,
+      });
+
+      expect(pedido.id, 1042);
+      expect(pedido.clienteId, 'cli-1');
+      expect(pedido.direccionId, 'dir-1');
+      expect(pedido.estado, 'Recibido');
+      expect(pedido.total, 17800.0);
+
+      final copia = pedido.copyWith(estado: 'Preparando');
+      expect(copia.estado, 'Preparando');
+      expect(copia.toMap()['id'], 1042);
+      expect(copia.toMap()['cliente_id'], 'cli-1');
+      expect(copia.toMap()['direccion_id'], 'dir-1');
+      expect(copia.toMap()['estado'], 'Preparando');
+      expect(copia.toMap()['total'], 17800.0);
+    });
+
+    test('DetallePedido fromMap, toMap (con subtotal) y copyWith funcionan correctamente', () {
+      final detalle = DetallePedido.fromMap({
+        'id': 'dp-1',
+        'pedido_id': 1042,
+        'producto_id': 'prod-1',
+        'cantidad': 2,
+        'precio_unitario': 8900,
+        'sustituto_id': null,
+        'estado_sustitucion': null,
+      });
+
+      expect(detalle.subtotal, 17800.0);
+      expect(detalle.toMap(), {
+        'id': 'dp-1',
+        'pedido_id': 1042,
+        'producto_id': 'prod-1',
+        'cantidad': 2,
+        'precio_unitario': 8900.0,
+        'subtotal': 17800.0,
+        'sustituto_id': null,
+        'estado_sustitucion': null,
+      });
+
+      final rechazada = detalle.copyWith(estadoSustitucion: 'Rechazada');
+      expect(rechazada.subtotal, 0);
+      expect(rechazada.toMap()['subtotal'], 0);
+    });
+  });
+
   group('PedidoService', () {
     late HttpServer server;
     late SupabaseClient client;
     late PedidoService service;
     late List<({String method, Uri uri, String prefer, String body})> requests;
+    late List<Map<String, dynamic>> productosDb;
+    late bool fallarDetalle;
+    late bool fallarBorradoCarrito;
 
     setUp(() async {
       requests = [];
+      fallarDetalle = false;
+      fallarBorradoCarrito = false;
+      productosDb = [
+        {
+          'id': 'prod-1',
+          'categoria_id': 'cat-1',
+          'nombre': 'Manzana roja',
+          'presentacion': '1 kg',
+          'descripcion': 'Fresca',
+          'precio': 8900,
+          'imagen': null,
+          'stock': 10,
+          'fecha_llegada': null,
+          'descuento_rescate': null,
+        },
+        {
+          'id': 'prod-agotado',
+          'categoria_id': 'cat-1',
+          'nombre': 'Fresa',
+          'presentacion': '500 g',
+          'descripcion': 'Fresca',
+          'precio': 9500,
+          'imagen': null,
+          'stock': 0,
+          'fecha_llegada': null,
+          'descuento_rescate': null,
+        },
+      ];
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       server.listen((HttpRequest req) async {
         final body = await utf8.decoder.bind(req).join();
@@ -103,7 +192,44 @@ void main() {
         ));
 
         req.response.headers.contentType = ContentType.json;
-        if (req.uri.path == '/rest/v1/direcciones') {
+        if (req.uri.path == '/rest/v1/productos') {
+          req.response.write(jsonEncode(productosDb));
+        } else if (req.uri.path == '/rest/v1/pedidos') {
+          if (req.method == 'POST') {
+            final payload = jsonDecode(body) as Map<String, dynamic>;
+            req.response.statusCode = HttpStatus.created;
+            req.response.write(jsonEncode({
+              'id': 1001,
+              'cliente_id': payload['cliente_id'],
+              'direccion_id': payload['direccion_id'],
+              'fecha': '2026-11-30T23:20:00Z',
+              'estado': payload['estado'],
+              'total': payload['total'],
+            }));
+          } else if (req.method == 'DELETE') {
+            req.response.statusCode = HttpStatus.noContent;
+          }
+        } else if (req.uri.path == '/rest/v1/detalle_pedido') {
+          if (fallarDetalle) {
+            req.response.statusCode = HttpStatus.internalServerError;
+            req.response.write(jsonEncode({
+              'code': 'XX000',
+              'message': 'fallo al insertar detalle',
+            }));
+          } else {
+            final filas = (jsonDecode(body) as List).cast<Map<String, dynamic>>();
+            req.response.statusCode = HttpStatus.created;
+            req.response.write(jsonEncode([
+              for (var i = 0; i < filas.length; i++)
+                {
+                  'id': 'dp-${i + 1}',
+                  ...filas[i],
+                  'sustituto_id': null,
+                  'estado_sustitucion': null,
+                },
+            ]));
+          }
+        } else if (req.uri.path == '/rest/v1/direcciones') {
           if (req.method == 'GET') {
             req.response.write(jsonEncode([
               {
@@ -162,7 +288,15 @@ void main() {
             'cantidad': payload['cantidad'],
           }));
         } else if (req.method == 'DELETE') {
-          req.response.statusCode = HttpStatus.noContent;
+          if (req.uri.path == '/rest/v1/items_carrito' && fallarBorradoCarrito) {
+            req.response.statusCode = HttpStatus.internalServerError;
+            req.response.write(jsonEncode({
+              'code': 'XX000',
+              'message': 'fallo al vaciar carrito',
+            }));
+          } else {
+            req.response.statusCode = HttpStatus.noContent;
+          }
         }
         await req.response.close();
       });
@@ -315,6 +449,157 @@ void main() {
             const PostgrestException(message: 'fk', code: '23503'),
           ),
           'No puedes eliminar una dirección usada en un pedido',
+        );
+      },
+    );
+
+    test(
+      'crearPedido valida stock sin descontar productos.stock, inserta pedido y detalle y vacía carrito',
+      () async {
+        final resultado = await service.crearPedido(
+          clienteId: 'cli-1',
+          direccionId: 'dir-1',
+          items: const [
+            ItemCarrito(
+              id: 'item-1',
+              clienteId: 'cli-1',
+              productoId: 'prod-1',
+              cantidad: 2,
+            ),
+          ],
+        );
+
+        expect(resultado.pedido.id, 1001);
+        expect(resultado.pedido.estado, 'Recibido');
+        expect(resultado.pedido.total, 17800.0);
+        expect(resultado.detalles, hasLength(1));
+        expect(resultado.detalles.first.subtotal, 17800.0);
+        expect(resultado.productosActualizados, hasLength(2));
+        expect(resultado.carritoVaciado, isTrue);
+
+        // Orden de operaciones y ausencia de actualización sobre productos.stock.
+        expect(
+          requests.map((r) => '${r.method} ${r.uri.path}').toList(),
+          [
+            'GET /rest/v1/productos',
+            'POST /rest/v1/pedidos',
+            'POST /rest/v1/detalle_pedido',
+            'DELETE /rest/v1/items_carrito',
+          ],
+        );
+        expect(
+          requests.where(
+            (r) => r.uri.path == '/rest/v1/productos' && r.method != 'GET',
+          ),
+          isEmpty,
+        );
+        expect(
+          jsonDecode(requests[2].body),
+          [
+            {
+              'pedido_id': 1001,
+              'producto_id': 'prod-1',
+              'cantidad': 2,
+              'precio_unitario': 8900.0,
+              'subtotal': 17800.0,
+            },
+          ],
+        );
+        expect(requests[3].uri.queryParameters['cliente_id'], 'eq.cli-1');
+      },
+    );
+
+    test('crearPedido bloquea y lanza PedidoException si algún producto tiene stock == 0', () async {
+      await expectLater(
+        () => service.crearPedido(
+          clienteId: 'cli-1',
+          direccionId: 'dir-1',
+          items: const [
+            ItemCarrito(
+              id: 'item-2',
+              clienteId: 'cli-1',
+              productoId: 'prod-agotado',
+              cantidad: 1,
+            ),
+          ],
+        ),
+        throwsA(
+          isA<PedidoException>()
+              .having((e) => e.productosSinStock.map((p) => p.id), 'agotados', [
+                'prod-agotado',
+              ]),
+        ),
+      );
+
+      expect(
+        requests.map((r) => '${r.method} ${r.uri.path}').toList(),
+        ['GET /rest/v1/productos'],
+      );
+    });
+
+    test(
+      'crearPedido borra el pedido creado y no vacía carrito si falla detalle_pedido',
+      () async {
+        fallarDetalle = true;
+
+        await expectLater(
+          () => service.crearPedido(
+            clienteId: 'cli-1',
+            direccionId: 'dir-1',
+            items: const [
+              ItemCarrito(
+                id: 'item-1',
+                clienteId: 'cli-1',
+                productoId: 'prod-1',
+                cantidad: 2,
+              ),
+            ],
+          ),
+          throwsA(isA<PostgrestException>()),
+        );
+
+        expect(
+          requests.map((r) => '${r.method} ${r.uri.path}').toList(),
+          [
+            'GET /rest/v1/productos',
+            'POST /rest/v1/pedidos',
+            'POST /rest/v1/detalle_pedido',
+            'DELETE /rest/v1/pedidos',
+          ],
+        );
+        expect(requests.last.uri.queryParameters['id'], 'eq.1001');
+      },
+    );
+
+    test(
+      'crearPedido devuelve pedido exitoso con carritoVaciado false si falla borrado de items_carrito',
+      () async {
+        fallarBorradoCarrito = true;
+
+        final resultado = await service.crearPedido(
+          clienteId: 'cli-1',
+          direccionId: 'dir-1',
+          items: const [
+            ItemCarrito(
+              id: 'item-1',
+              clienteId: 'cli-1',
+              productoId: 'prod-1',
+              cantidad: 2,
+            ),
+          ],
+        );
+
+        expect(resultado.pedido.id, 1001);
+        expect(resultado.detalles, hasLength(1));
+        expect(resultado.carritoVaciado, isFalse);
+        expect(
+          requests.map((r) => '${r.method} ${r.uri.path}').toList(),
+          [
+            'GET /rest/v1/productos',
+            'POST /rest/v1/pedidos',
+            'POST /rest/v1/detalle_pedido',
+            'DELETE /rest/v1/items_carrito',
+          ],
         );
       },
     );
