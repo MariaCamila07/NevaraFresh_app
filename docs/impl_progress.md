@@ -1,6 +1,6 @@
 # Avance de la implementación · NevaraFresh · App de Domicilios
 
-Actualizado: 2026-11-30 · Hechas: 3 de 19
+Actualizado: 2026-11-30 · Hechas: 4 de 19
 
 Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `sdd-implementar` (`[x]`). Una tarea se marca cuando pasa `flutter analyze` sin errores. La prueba a mano la haces tú: si falla, desmárcala y vuelve a pedirla.
 
@@ -12,7 +12,8 @@ Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `s
 
 - [x] **T-02** Implementar `fromMap`, `toMap` y `copyWith` en `Cliente` y los métodos `signIn`, `signUp` (Auth + inserción en `clientes` con el `uuid`), `signOut` y `obtenerPerfil` en `AuthService` · CA-1, CA-2, CA-4, CA-5, CA-6, CA-7 · depende de: T-01
 - [x] **T-03** Conectar `LoginScreen` y `RegistroScreen` a `AuthService` con validación de campos, estado cargando, errores visibles y sin referencias a `datos_simulados.dart` · CA-1, CA-2, CA-3, CA-4, CA-5, CA-6 · depende de: T-02
-- [ ] **T-04** Conectar el cierre de sesión en `HomeScreen` con `AuthService.signOut()` y resolver la ruta inicial en `lib/main.dart` según sesión activa · CA-7 · depende de: T-02
+- [x] **T-04** Conectar el cierre de sesión en `HomeScreen` con `AuthService.signOut()` y resolver la ruta inicial en `lib/main.dart` según sesión activa · CA-7 · depende de: T-02
+  - 2026-11-30: implementada con asistencia de IA (Claude) a partir de TS-01. Verificada: `flutter analyze` sin errores, `flutter test` 10/10 y prueba manual en Chrome (ingreso, recarga con sesión, cierre y recarga sin sesión). En la prueba, recargar mostró un error por falta de argumentos en `/home`; se corrigió en `HomeScreen`.
 
 ## TS-02 · Perfil del cliente
 

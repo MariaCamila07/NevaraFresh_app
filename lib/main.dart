@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:nevarapp/core/tema.dart';
 import 'package:nevarapp/screens/agregar_direccion_screen.dart';
+import 'package:nevarapp/screens/arranque_screen.dart';
 import 'package:nevarapp/screens/carrito_screen.dart';
 import 'package:nevarapp/screens/direcciones_screen.dart';
 import 'package:nevarapp/screens/galeria_screen.dart';
 import 'package:nevarapp/screens/home_screen.dart';
-import 'package:nevarapp/screens/login_screen.dart';
 import 'package:nevarapp/screens/pedido_confirmado_screen.dart';
 import 'package:nevarapp/screens/pedido_detalle_screen.dart';
 import 'package:nevarapp/screens/producto_detalle_screen.dart';
 import 'package:nevarapp/screens/registro_screen.dart';
+import 'package:nevarapp/services/auth_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
@@ -33,7 +34,9 @@ Future<void> main() async {
 
 /// Root of the app, with the route table.
 class App extends StatelessWidget {
-  const App({super.key});
+  final AuthService authService;
+
+  const App({super.key, this.authService = const AuthService()});
 
   @override
   Widget build(BuildContext context) {
@@ -41,9 +44,16 @@ class App extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'NevaraFresh',
       theme: crearTema(),
-      initialRoute: '/',
+      // Siempre se arranca en `/`, aunque la web traiga otra ruta en la URL:
+      // las demás pantallas necesitan argumentos que se pierden al recargar.
+      onGenerateInitialRoutes: (_) => [
+        MaterialPageRoute(
+          settings: const RouteSettings(name: '/'),
+          builder: (context) => ArranqueScreen(authService: authService),
+        ),
+      ],
       routes: {
-        '/': (context) => const LoginScreen(),
+        '/': (context) => ArranqueScreen(authService: authService),
         '/registro': (context) => const RegistroScreen(),
         '/home': (context) => const HomeScreen(),
         '/producto': (context) => const ProductoDetalleScreen(),

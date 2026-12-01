@@ -1,7 +1,7 @@
 ---
 id: TS-01
 titulo: Autenticación e ingreso de clientes
-version: 0.1.0
+version: 0.2.0
 fecha: 2026-11-30
 estado: borrador
 funcional: F-01 0.2.0
@@ -25,6 +25,7 @@ Configura `supabase_flutter` en `pubspec.yaml` e inicializa Supabase en `main.da
 - `lib/services/auth_service.dart` · **nueva** · servicio base de autenticación **(T-01)**; `signIn(String correo, String contrasena) → Future<Cliente>`, `signUp({required String nombre, required String correo, required String contrasena}) → Future<Cliente>` (crea cuenta en Auth, obtiene el `uuid` e inserta la fila en `clientes` con ese `id`), `signOut() → Future<void>`, `obtenerPerfil(String id) → Future<Cliente?>` **(T-02)**.
 - `lib/services/catalogo_service.dart` · **nueva** · archivo base del servicio de catálogo **(T-01)**.
 - `lib/services/pedido_service.dart` · **nueva** · archivo base del servicio de pedidos, carrito y direcciones **(T-01)**.
+- `lib/screens/arranque_screen.dart` · **nueva** · ruta `/`: sin sesión muestra `LoginScreen`; con sesión carga el perfil (con cargando, error, reintentar y cerrar sesión) y pasa a `/home`. `main.dart` arranca siempre en `/`, aunque la URL web traiga otra ruta **(T-04)**.
 - `lib/models/cliente.dart` · **cambia** · agrega `factory Cliente.fromMap(Map<String, dynamic> map)`, `Map<String, dynamic> toMap()` y `Cliente copyWith(...)` **(T-02)**.
 - `lib/screens/login_screen.dart` · **cambia** · reemplaza credenciales demo de `datos_simulados.dart` por campos vacíos y llamada a `AuthService.signIn`, mostrando estado de carga y error bajo el formulario **(T-03)**.
 - `lib/screens/registro_screen.dart` · **cambia** · conecta el formulario a `AuthService.signUp`, mostrando estado de carga y error bajo el formulario **(T-03)**.
@@ -62,4 +63,5 @@ Configura `supabase_flutter` en `pubspec.yaml` e inicializa Supabase en `main.da
 
 ## Historial
 
+- 0.2.0 · 2026-11-30 · T-04: se agrega `ArranqueScreen` para resolver la ruta inicial según la sesión.
 - 0.1.0 · 2026-11-30 · Primera versión técnica basada en `F-01` `0.2.0`.

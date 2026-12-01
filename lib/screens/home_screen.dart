@@ -16,11 +16,15 @@ import 'package:nevarapp/models/promocion.dart';
 import 'package:nevarapp/pages/inicio_page.dart';
 import 'package:nevarapp/pages/pedidos_page.dart';
 import 'package:nevarapp/pages/perfil_page.dart';
+import 'package:nevarapp/screens/arranque_screen.dart';
+import 'package:nevarapp/services/auth_service.dart';
 
 /// Screen anfitriona: guarda todos los datos de la app (en memoria) y
 /// aloja las tres Pages. Las Pages reportan hacia arriba con callbacks.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  final AuthService authService;
+
+  const HomeScreen({super.key, this.authService = const AuthService()});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -30,6 +34,7 @@ class _HomeScreenState extends State<HomeScreen> {
   static const List<String> _titulos = ['NevaraFresh', 'Mis pedidos', 'Perfil'];
 
   int _tab = 0;
+  bool _cerrandoSesion = false;
   Cliente? _cliente;
   List<Categoria> _categorias = [];
   List<Producto> _productos = [];
@@ -391,18 +396,56 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // ---------- perfil ----------
 
-  void _cerrarSesion() {
+  Future<void> _cerrarSesion() async {
+    if (_cerrandoSesion) {
+      return;
+    }
+    setState(() {
+      _cerrandoSesion = true;
+    });
+    try {
+      await widget.authService.signOut();
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      // Solo se queda en la app si la sesión sigue abierta.
+      if (widget.authService.usuarioActual != null) {
+        setState(() {
+          _cerrandoSesion = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AuthService.mensajeError(error))),
+        );
+        return;
+      }
+    }
+    if (!mounted) {
+      return;
+    }
     Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
   }
 
   @override
   Widget build(BuildContext context) {
     if (_cliente == null) {
-      _iniciar(ModalRoute.of(context)!.settings.arguments as Cliente);
+      // Al recargar en la web se llega aquí sin argumentos: se vuelve a
+      // resolver la sesión en lugar de fallar.
+      final argumentos = ModalRoute.of(context)?.settings.arguments;
+      if (argumentos is! Cliente) {
+        return ArranqueScreen(authService: widget.authService);
+      }
+      _iniciar(argumentos);
     }
     return Scaffold(
       appBar: AppBar(
         title: Text(_titulos[_tab]),
+        bottom: _cerrandoSesion
+            ? const PreferredSize(
+                preferredSize: Size.fromHeight(4),
+                child: LinearProgressIndicator(),
+              )
+            : null,
         actions: [
           BotonCarrito(
             unidades: unidadesCarrito(_carrito),
