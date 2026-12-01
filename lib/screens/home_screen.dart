@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -21,13 +22,22 @@ import 'package:nevarapp/pages/pedidos_page.dart';
 import 'package:nevarapp/pages/perfil_page.dart';
 import 'package:nevarapp/screens/arranque_screen.dart';
 import 'package:nevarapp/services/auth_service.dart';
+import 'package:nevarapp/services/catalogo_service.dart';
+import 'package:nevarapp/services/pedido_service.dart';
 
 /// Screen anfitriona: guarda todos los datos de la app (en memoria) y
 /// aloja las tres Pages. Las Pages reportan hacia arriba con callbacks.
 class HomeScreen extends StatefulWidget {
   final AuthService authService;
+  final CatalogoService catalogoService;
+  final PedidoService pedidoService;
 
-  const HomeScreen({super.key, this.authService = const AuthService()});
+  const HomeScreen({
+    super.key,
+    this.authService = const AuthService(),
+    this.catalogoService = const CatalogoService(),
+    this.pedidoService = const PedidoService(),
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -39,6 +49,8 @@ class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0;
   bool _cerrandoSesion = false;
   bool _cargandoFoto = false;
+  bool _cargandoCatalogo = true;
+  String? _errorCatalogo;
   Cliente? _cliente;
   List<Categoria> _categorias = [];
   List<Producto> _productos = [];
@@ -54,15 +66,104 @@ class _HomeScreenState extends State<HomeScreen> {
   void _iniciar(Cliente cliente) {
     final esDemo = cliente.id == clienteDemo.id;
     _cliente = cliente;
-    _categorias = datosCategorias();
-    _productos = datosProductos();
-    _promociones = datosPromociones();
+    // El catálogo ya no sale de datos simulados: se consulta en Supabase.
+    _categorias = [];
+    _productos = [];
+    _promociones = [];
+    _cargandoCatalogo = true;
+    _errorCatalogo = null;
     _carrito = [];
     _avisos = [];
     _direcciones = esDemo ? datosDirecciones() : [];
     _pedidos = esDemo ? datosPedidos() : [];
     _detalles = esDemo ? datosDetalles() : [];
     _direccionId = _direcciones.isEmpty ? null : _direcciones.first.id;
+    unawaited(_cargarCatalogo());
+    if (!esDemo) {
+      unawaited(_cargarAvisos(cliente.id));
+      unawaited(_cargarDirecciones(cliente.id));
+    }
+  }
+
+  /// Consulta los avisos del cliente en Supabase (T-10).
+  Future<void> _cargarAvisos(String clienteId) async {
+    try {
+      final avisos = await widget.catalogoService.obtenerAvisos(clienteId);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _avisos = avisos;
+      });
+    } catch (error) {
+      _mostrarError(CatalogoService.mensajeError(error));
+    }
+  }
+
+  /// Consulta las direcciones del cliente en Supabase y elige la primera (T-14).
+  Future<void> _cargarDirecciones(String clienteId) async {
+    try {
+      final direcciones = await widget.pedidoService.obtenerDirecciones(clienteId);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _direcciones = direcciones;
+        _direccionId = direcciones.isEmpty ? null : direcciones.first.id;
+      });
+    } catch (_) {
+      _mostrarError('No se pudieron cargar tus direcciones.');
+    }
+  }
+
+  void _mostrarError(String mensaje) {
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(mensaje)));
+  }
+
+  /// Consulta categorías, productos y promociones en Supabase (T-08).
+  Future<void> _cargarCatalogo() async {
+    try {
+      final categorias = await widget.catalogoService.obtenerCategorias();
+      final productos = await widget.catalogoService.obtenerProductos();
+      final promociones = await widget.catalogoService.obtenerPromociones();
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _categorias = categorias;
+        _productos = productos;
+        _promociones = promociones;
+        _cargandoCatalogo = false;
+        _errorCatalogo = null;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _errorCatalogo = CatalogoService.mensajeError(error);
+        _cargandoCatalogo = false;
+      });
+    }
+  }
+
+  void _reintentarCatalogo() {
+    setState(() {
+      _cargandoCatalogo = true;
+      _errorCatalogo = null;
+    });
+    unawaited(_cargarCatalogo());
+  }
+
+  /// URL pública si `imagen` es una ruta de archivo en Storage; `null` si es un emoji.
+  String? _urlImagen(Producto producto) {
+    if (!CatalogoService.esArchivoImagen(producto.imagen)) {
+      return null;
+    }
+    return widget.catalogoService.urlImagenProducto(producto.imagen);
   }
 
   String _nuevoId() => DateTime.now().microsecondsSinceEpoch.toString();
@@ -172,27 +273,73 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  void _alternarAviso(Producto producto) {
-    setState(() {
-      for (var i = 0; i < _avisos.length; i++) {
-        if (_avisos[i].productoId == producto.id) {
-          _avisos.removeAt(i);
-          return;
-        }
-      }
-      _avisos.add(AvisoDisponibilidad(
-        id: _nuevoId(),
-        clienteId: _cliente!.id,
+  /// Si ya hay aviso del producto lo borra en Supabase; si no, lo crea.
+  /// Solo después de que Supabase responde se actualiza la lista de la pantalla.
+  Future<void> _alternarAviso(Producto producto) async {
+    final existente = _buscarAviso(producto.id);
+    if (existente != null) {
+      await _quitarAviso(existente);
+      return;
+    }
+    final cliente = _cliente!;
+    if (cliente.id == clienteDemo.id) {
+      setState(() {
+        _avisos.add(AvisoDisponibilidad(
+          id: _nuevoId(),
+          clienteId: cliente.id,
+          productoId: producto.id,
+          fechaSolicitud: DateTime.now(),
+        ));
+      });
+      return;
+    }
+    try {
+      final aviso = await widget.catalogoService.crearAviso(
+        clienteId: cliente.id,
         productoId: producto.id,
-        fechaSolicitud: DateTime.now(),
-      ));
+      );
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _avisos.add(aviso);
+      });
+    } catch (error) {
+      _mostrarError('No se pudo guardar el aviso. Intenta de nuevo.');
+    }
+  }
+
+  Future<void> _quitarAviso(AvisoDisponibilidad aviso) async {
+    if (_cliente!.id != clienteDemo.id) {
+      try {
+        await widget.catalogoService.eliminarAviso(aviso.id);
+      } catch (error) {
+        _mostrarError('No se pudo quitar el aviso. Intenta de nuevo.');
+        return;
+      }
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _avisos.removeWhere((a) => a.id == aviso.id);
     });
   }
 
-  void _quitarAviso(AvisoDisponibilidad aviso) {
-    setState(() {
-      _avisos.remove(aviso);
-    });
+  AvisoDisponibilidad? _buscarAviso(String productoId) {
+    for (final aviso in _avisos) {
+      if (aviso.productoId == productoId) {
+        return aviso;
+      }
+    }
+    return null;
+  }
+
+  /// Avisos cuyo producto ya cargó (evita errores si llegan antes que los productos).
+  List<AvisoDisponibilidad> _avisosVisibles() {
+    return _avisos
+        .where((a) => _productos.any((p) => p.id == a.productoId))
+        .toList();
   }
 
   Future<void> _abrirProducto(Producto producto) async {
@@ -208,7 +355,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (result.accion == 'agregar') {
         _agregarAlCarrito(producto, result.cantidad);
       } else {
-        _alternarAviso(producto);
+        await _alternarAviso(producto);
       }
     }
   }
@@ -314,7 +461,17 @@ class _HomeScreenState extends State<HomeScreen> {
     return _estadoDirecciones();
   }
 
-  EstadoDirecciones _eliminarDireccion(String id) {
+  /// Elimina la dirección en Supabase. Si falla, la deja en la lista y avisa.
+  Future<EstadoDirecciones> _eliminarDireccion(String id) async {
+    try {
+      await widget.pedidoService.eliminarDireccion(id);
+    } catch (error) {
+      _mostrarError(PedidoService.mensajeError(error));
+      return _estadoDirecciones();
+    }
+    if (!mounted) {
+      return _estadoDirecciones();
+    }
     setState(() {
       for (var i = 0; i < _direcciones.length; i++) {
         if (_direcciones[i].id == id) {
@@ -540,6 +697,10 @@ class _HomeScreenState extends State<HomeScreen> {
               onCategoria: (id) => _filtrarCategoria(id),
               onAbrir: (producto) => _abrirProducto(producto),
               onAgregar: (producto) => _agregarAlCarrito(producto, 1),
+              cargando: _cargandoCatalogo,
+              error: _errorCatalogo,
+              onReintentar: () => _reintentarCatalogo(),
+              urlImagen: (producto) => _urlImagen(producto),
             ),
             PedidosPage(
               pedidos: _pedidos,
@@ -558,12 +719,12 @@ class _HomeScreenState extends State<HomeScreen> {
               onCambiarFoto: () => _cambiarFoto(),
               direcciones: _direcciones,
               direccionId: _direccionId,
-              avisos: _avisos,
+              avisos: _avisosVisibles(),
               productos: _productos,
               onSeleccionarDireccion: (id) => _seleccionarDireccion(id),
               onEliminarDireccion: (id) => _eliminarDireccion(id),
               onAgregarDireccion: () => _abrirAgregarDireccion(),
-              onQuitarAviso: (aviso) => _quitarAviso(aviso),
+              onQuitarAviso: (aviso) => unawaited(_quitarAviso(aviso)),
               onGaleria: () => Navigator.pushNamed(context, '/galeria'),
               onCerrarSesion: () => _cerrarSesion(),
             ),

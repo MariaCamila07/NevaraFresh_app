@@ -39,7 +39,7 @@ class CarritoArgs {
   final List<ItemCarrito> Function(String itemId) onQuitar;
   final EstadoDirecciones Function(String id) onSeleccionarDireccion;
   final EstadoDirecciones Function(Direccion direccion) onAgregarDireccion;
-  final EstadoDirecciones Function(String id) onEliminarDireccion;
+  final Future<EstadoDirecciones> Function(String id) onEliminarDireccion;
   final Pedido Function() onConfirmar;
 
   const CarritoArgs({
@@ -62,7 +62,7 @@ class DireccionesArgs {
   final EstadoDirecciones estado;
   final EstadoDirecciones Function(String id) onSeleccionar;
   final EstadoDirecciones Function(Direccion direccion) onAgregar;
-  final EstadoDirecciones Function(String id) onEliminar;
+  final Future<EstadoDirecciones> Function(String id) onEliminar;
 
   const DireccionesArgs({
     required this.clienteId,

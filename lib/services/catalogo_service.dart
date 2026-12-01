@@ -1,3 +1,4 @@
+import 'package:nevarapp/models/aviso_disponibilidad.dart';
 import 'package:nevarapp/models/categoria.dart';
 import 'package:nevarapp/models/producto.dart';
 import 'package:nevarapp/models/promocion.dart';
@@ -29,6 +30,41 @@ class CatalogoService {
     return rows.map(Promocion.fromMap).toList();
   }
 
+  /// Consulta un producto por `id` para reflejar su stock y precio vigentes.
+  Future<Producto> obtenerProducto(String productoId) async {
+    final row =
+        await _client.from('productos').select().eq('id', productoId).single();
+    return Producto.fromMap(row);
+  }
+
+  /// Consulta los avisos de disponibilidad de un cliente.
+  Future<List<AvisoDisponibilidad>> obtenerAvisos(String clienteId) async {
+    final rows = await _client
+        .from('avisos_disponibilidad')
+        .select()
+        .eq('cliente_id', clienteId)
+        .order('fecha_solicitud');
+    return rows.map(AvisoDisponibilidad.fromMap).toList();
+  }
+
+  /// Crea un aviso de disponibilidad y devuelve la fila guardada.
+  Future<AvisoDisponibilidad> crearAviso({
+    required String clienteId,
+    required String productoId,
+  }) async {
+    final row = await _client
+        .from('avisos_disponibilidad')
+        .insert({'cliente_id': clienteId, 'producto_id': productoId})
+        .select()
+        .single();
+    return AvisoDisponibilidad.fromMap(row);
+  }
+
+  /// Elimina un aviso de disponibilidad por `id`.
+  Future<void> eliminarAviso(String avisoId) async {
+    await _client.from('avisos_disponibilidad').delete().eq('id', avisoId);
+  }
+
   /// URL pública de una imagen guardada en el bucket `productos`, o `null` si no hay ruta.
   String? urlImagenProducto(String? ruta) {
     if (ruta == null) {
@@ -39,6 +75,16 @@ class CatalogoService {
       return null;
     }
     return _client.storage.from('productos').getPublicUrl(limpia);
+  }
+
+  /// `true` si `imagen` es una ruta de archivo (por ejemplo `fresa.jpg`) y no un emoji.
+  static bool esArchivoImagen(String? imagen) {
+    final valor = (imagen ?? '').trim().toLowerCase();
+    return valor.endsWith('.jpg') ||
+        valor.endsWith('.jpeg') ||
+        valor.endsWith('.png') ||
+        valor.endsWith('.webp') ||
+        valor.endsWith('.gif');
   }
 
   /// Devuelve un mensaje legible para errores al consultar el catálogo.
