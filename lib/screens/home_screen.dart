@@ -76,6 +76,31 @@ class _HomeScreenState extends State<HomeScreen> {
     _detalles = esDemo ? datosDetalles() : [];
     _direccionId = _direcciones.isEmpty ? null : _direcciones.first.id;
     unawaited(_cargarCatalogo());
+    if (!esDemo) {
+      unawaited(_cargarAvisos(cliente.id));
+    }
+  }
+
+  /// Consulta los avisos del cliente en Supabase (T-10).
+  Future<void> _cargarAvisos(String clienteId) async {
+    try {
+      final avisos = await widget.catalogoService.obtenerAvisos(clienteId);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _avisos = avisos;
+      });
+    } catch (error) {
+      _mostrarError(CatalogoService.mensajeError(error));
+    }
+  }
+
+  void _mostrarError(String mensaje) {
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(mensaje)));
   }
 
   /// Consulta categorías, productos y promociones en Supabase (T-08).
@@ -228,27 +253,73 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  void _alternarAviso(Producto producto) {
-    setState(() {
-      for (var i = 0; i < _avisos.length; i++) {
-        if (_avisos[i].productoId == producto.id) {
-          _avisos.removeAt(i);
-          return;
-        }
-      }
-      _avisos.add(AvisoDisponibilidad(
-        id: _nuevoId(),
-        clienteId: _cliente!.id,
+  /// Si ya hay aviso del producto lo borra en Supabase; si no, lo crea.
+  /// Solo después de que Supabase responde se actualiza la lista de la pantalla.
+  Future<void> _alternarAviso(Producto producto) async {
+    final existente = _buscarAviso(producto.id);
+    if (existente != null) {
+      await _quitarAviso(existente);
+      return;
+    }
+    final cliente = _cliente!;
+    if (cliente.id == clienteDemo.id) {
+      setState(() {
+        _avisos.add(AvisoDisponibilidad(
+          id: _nuevoId(),
+          clienteId: cliente.id,
+          productoId: producto.id,
+          fechaSolicitud: DateTime.now(),
+        ));
+      });
+      return;
+    }
+    try {
+      final aviso = await widget.catalogoService.crearAviso(
+        clienteId: cliente.id,
         productoId: producto.id,
-        fechaSolicitud: DateTime.now(),
-      ));
+      );
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _avisos.add(aviso);
+      });
+    } catch (error) {
+      _mostrarError('No se pudo guardar el aviso. Intenta de nuevo.');
+    }
+  }
+
+  Future<void> _quitarAviso(AvisoDisponibilidad aviso) async {
+    if (_cliente!.id != clienteDemo.id) {
+      try {
+        await widget.catalogoService.eliminarAviso(aviso.id);
+      } catch (error) {
+        _mostrarError('No se pudo quitar el aviso. Intenta de nuevo.');
+        return;
+      }
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _avisos.removeWhere((a) => a.id == aviso.id);
     });
   }
 
-  void _quitarAviso(AvisoDisponibilidad aviso) {
-    setState(() {
-      _avisos.remove(aviso);
-    });
+  AvisoDisponibilidad? _buscarAviso(String productoId) {
+    for (final aviso in _avisos) {
+      if (aviso.productoId == productoId) {
+        return aviso;
+      }
+    }
+    return null;
+  }
+
+  /// Avisos cuyo producto ya cargó (evita errores si llegan antes que los productos).
+  List<AvisoDisponibilidad> _avisosVisibles() {
+    return _avisos
+        .where((a) => _productos.any((p) => p.id == a.productoId))
+        .toList();
   }
 
   Future<void> _abrirProducto(Producto producto) async {
@@ -264,7 +335,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (result.accion == 'agregar') {
         _agregarAlCarrito(producto, result.cantidad);
       } else {
-        _alternarAviso(producto);
+        await _alternarAviso(producto);
       }
     }
   }
@@ -618,12 +689,12 @@ class _HomeScreenState extends State<HomeScreen> {
               onCambiarFoto: () => _cambiarFoto(),
               direcciones: _direcciones,
               direccionId: _direccionId,
-              avisos: _avisos,
+              avisos: _avisosVisibles(),
               productos: _productos,
               onSeleccionarDireccion: (id) => _seleccionarDireccion(id),
               onEliminarDireccion: (id) => _eliminarDireccion(id),
               onAgregarDireccion: () => _abrirAgregarDireccion(),
-              onQuitarAviso: (aviso) => _quitarAviso(aviso),
+              onQuitarAviso: (aviso) => unawaited(_quitarAviso(aviso)),
               onGaleria: () => Navigator.pushNamed(context, '/galeria'),
               onCerrarSesion: () => _cerrarSesion(),
             ),

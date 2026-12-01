@@ -1,3 +1,4 @@
+import 'package:nevarapp/models/aviso_disponibilidad.dart';
 import 'package:nevarapp/models/categoria.dart';
 import 'package:nevarapp/models/producto.dart';
 import 'package:nevarapp/models/promocion.dart';
@@ -27,6 +28,41 @@ class CatalogoService {
   Future<List<Promocion>> obtenerPromociones() async {
     final rows = await _client.from('promociones').select();
     return rows.map(Promocion.fromMap).toList();
+  }
+
+  /// Consulta un producto por `id` para reflejar su stock y precio vigentes.
+  Future<Producto> obtenerProducto(String productoId) async {
+    final row =
+        await _client.from('productos').select().eq('id', productoId).single();
+    return Producto.fromMap(row);
+  }
+
+  /// Consulta los avisos de disponibilidad de un cliente.
+  Future<List<AvisoDisponibilidad>> obtenerAvisos(String clienteId) async {
+    final rows = await _client
+        .from('avisos_disponibilidad')
+        .select()
+        .eq('cliente_id', clienteId)
+        .order('fecha_solicitud');
+    return rows.map(AvisoDisponibilidad.fromMap).toList();
+  }
+
+  /// Crea un aviso de disponibilidad y devuelve la fila guardada.
+  Future<AvisoDisponibilidad> crearAviso({
+    required String clienteId,
+    required String productoId,
+  }) async {
+    final row = await _client
+        .from('avisos_disponibilidad')
+        .insert({'cliente_id': clienteId, 'producto_id': productoId})
+        .select()
+        .single();
+    return AvisoDisponibilidad.fromMap(row);
+  }
+
+  /// Elimina un aviso de disponibilidad por `id`.
+  Future<void> eliminarAviso(String avisoId) async {
+    await _client.from('avisos_disponibilidad').delete().eq('id', avisoId);
   }
 
   /// URL pública de una imagen guardada en el bucket `productos`, o `null` si no hay ruta.
