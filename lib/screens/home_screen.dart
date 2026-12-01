@@ -23,17 +23,20 @@ import 'package:nevarapp/pages/perfil_page.dart';
 import 'package:nevarapp/screens/arranque_screen.dart';
 import 'package:nevarapp/services/auth_service.dart';
 import 'package:nevarapp/services/catalogo_service.dart';
+import 'package:nevarapp/services/pedido_service.dart';
 
 /// Screen anfitriona: guarda todos los datos de la app (en memoria) y
 /// aloja las tres Pages. Las Pages reportan hacia arriba con callbacks.
 class HomeScreen extends StatefulWidget {
   final AuthService authService;
   final CatalogoService catalogoService;
+  final PedidoService pedidoService;
 
   const HomeScreen({
     super.key,
     this.authService = const AuthService(),
     this.catalogoService = const CatalogoService(),
+    this.pedidoService = const PedidoService(),
   });
 
   @override
@@ -78,6 +81,7 @@ class _HomeScreenState extends State<HomeScreen> {
     unawaited(_cargarCatalogo());
     if (!esDemo) {
       unawaited(_cargarAvisos(cliente.id));
+      unawaited(_cargarDirecciones(cliente.id));
     }
   }
 
@@ -93,6 +97,22 @@ class _HomeScreenState extends State<HomeScreen> {
       });
     } catch (error) {
       _mostrarError(CatalogoService.mensajeError(error));
+    }
+  }
+
+  /// Consulta las direcciones del cliente en Supabase y elige la primera (T-14).
+  Future<void> _cargarDirecciones(String clienteId) async {
+    try {
+      final direcciones = await widget.pedidoService.obtenerDirecciones(clienteId);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _direcciones = direcciones;
+        _direccionId = direcciones.isEmpty ? null : direcciones.first.id;
+      });
+    } catch (_) {
+      _mostrarError('No se pudieron cargar tus direcciones.');
     }
   }
 
@@ -441,7 +461,17 @@ class _HomeScreenState extends State<HomeScreen> {
     return _estadoDirecciones();
   }
 
-  EstadoDirecciones _eliminarDireccion(String id) {
+  /// Elimina la dirección en Supabase. Si falla, la deja en la lista y avisa.
+  Future<EstadoDirecciones> _eliminarDireccion(String id) async {
+    try {
+      await widget.pedidoService.eliminarDireccion(id);
+    } catch (error) {
+      _mostrarError(PedidoService.mensajeError(error));
+      return _estadoDirecciones();
+    }
+    if (!mounted) {
+      return _estadoDirecciones();
+    }
     setState(() {
       for (var i = 0; i < _direcciones.length; i++) {
         if (_direcciones[i].id == id) {

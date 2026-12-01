@@ -2,10 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:nevarapp/components/boton_primario.dart';
 import 'package:nevarapp/components/campo_texto.dart';
 import 'package:nevarapp/models/direccion.dart';
+import 'package:nevarapp/services/pedido_service.dart';
 
-/// Formulario de nueva dirección. Recibe el id del cliente y devuelve la Direccion.
+/// Formulario de nueva dirección. Recibe el id del cliente, la guarda en Supabase
+/// y devuelve la Direccion creada.
 class AgregarDireccionScreen extends StatefulWidget {
-  const AgregarDireccionScreen({super.key});
+  final PedidoService pedidoService;
+
+  const AgregarDireccionScreen({
+    super.key,
+    this.pedidoService = const PedidoService(),
+  });
 
   @override
   State<AgregarDireccionScreen> createState() => _AgregarDireccionScreenState();
@@ -14,7 +21,43 @@ class AgregarDireccionScreen extends StatefulWidget {
 class _AgregarDireccionScreenState extends State<AgregarDireccionScreen> {
   final _direccionController = TextEditingController();
   final _ciudadController = TextEditingController(text: 'Cali');
+  bool _guardando = false;
   String? _error;
+
+  Future<void> _guardar(String clienteId) async {
+    final direccion = _direccionController.text.trim();
+    final ciudad = _ciudadController.text.trim();
+    if (direccion.isEmpty || ciudad.isEmpty) {
+      setState(() {
+        _error = 'Escribe la dirección y la ciudad';
+      });
+      return;
+    }
+    setState(() {
+      _guardando = true;
+      _error = null;
+    });
+    try {
+      final Direccion creada = await widget.pedidoService.crearDireccion(
+        clienteId: clienteId,
+        direccion: direccion,
+        ciudad: ciudad,
+      );
+      if (!mounted) {
+        return;
+      }
+      Navigator.pop(context, creada);
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      // Los datos escritos se conservan en los controladores.
+      setState(() {
+        _guardando = false;
+        _error = PedidoService.mensajeError(error);
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,25 +77,8 @@ class _AgregarDireccionScreenState extends State<AgregarDireccionScreen> {
                 error: _error,
               ),
               BotonPrimario(
-                texto: 'Guardar dirección',
-                onPressed: () {
-                  if (_direccionController.text.trim().isEmpty ||
-                      _ciudadController.text.trim().isEmpty) {
-                    setState(() {
-                      _error = 'Escribe la dirección y la ciudad';
-                    });
-                    return;
-                  }
-                  Navigator.pop(
-                    context,
-                    Direccion(
-                      id: 'd-${DateTime.now().microsecondsSinceEpoch}',
-                      clienteId: clienteId,
-                      direccion: _direccionController.text.trim(),
-                      ciudad: _ciudadController.text.trim(),
-                    ),
-                  );
-                },
+                texto: _guardando ? 'Guardando...' : 'Guardar dirección',
+                onPressed: _guardando ? null : () => _guardar(clienteId),
               ),
             ],
           ),

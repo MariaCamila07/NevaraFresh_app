@@ -60,9 +60,11 @@ class _CarritoScreenState extends State<CarritoScreen> {
           _actualizarDirecciones(estado);
           return estado;
         },
-        onEliminar: (id) {
-          final estado = args.onEliminarDireccion(id);
-          _actualizarDirecciones(estado);
+        onEliminar: (id) async {
+          final estado = await args.onEliminarDireccion(id);
+          if (mounted) {
+            _actualizarDirecciones(estado);
+          }
           return estado;
         },
       ),
