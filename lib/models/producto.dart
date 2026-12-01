@@ -1,4 +1,4 @@
-/// Tabla PRODUCTOS. `imagen` guarda un emoji en el prototipo.
+/// Tabla PRODUCTOS. `imagen` guarda la ruta en Storage (o un emoji en datos simulados).
 class Producto {
   final String id;
   final String categoriaId;
@@ -16,13 +16,90 @@ class Producto {
     required this.categoriaId,
     required this.nombre,
     required this.presentacion,
-    required this.descripcion,
+    this.descripcion = '',
     required this.precio,
-    required this.imagen,
+    this.imagen = '',
     required this.stock,
     required this.fechaLlegada,
     this.descuentoRescate,
   });
+
+  /// Construye un [Producto] a partir de una fila de `public.productos`.
+  factory Producto.fromMap(Map<String, dynamic> map) {
+    return Producto(
+      id: map['id'] as String,
+      categoriaId: map['categoria_id'] as String,
+      nombre: map['nombre'] as String,
+      presentacion: map['presentacion'] as String,
+      descripcion: (map['descripcion'] as String?) ?? '',
+      precio: _parsePrecio(map['precio']),
+      imagen: (map['imagen'] as String?) ?? '',
+      stock: (map['stock'] as num?)?.toInt() ?? 0,
+      fechaLlegada: _parseFecha(map['fecha_llegada']),
+      descuentoRescate: (map['descuento_rescate'] as num?)?.toInt(),
+    );
+  }
+
+  static double _parsePrecio(dynamic valor) {
+    if (valor is num) {
+      return valor.toDouble();
+    }
+    return double.parse(valor.toString());
+  }
+
+  static DateTime _parseFecha(dynamic valor) {
+    if (valor == null) {
+      // Fecha centinela cuando `fecha_llegada` es nula para no activar `llegoHoy`.
+      return DateTime.fromMillisecondsSinceEpoch(0);
+    }
+    if (valor is DateTime) {
+      return valor.toLocal();
+    }
+    return DateTime.parse(valor.toString()).toLocal();
+  }
+
+  /// Convierte el [Producto] a mapa con los nombres de columna en Postgres.
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'categoria_id': categoriaId,
+      'nombre': nombre,
+      'presentacion': presentacion,
+      'descripcion': descripcion,
+      'precio': precio,
+      'imagen': imagen,
+      'stock': stock,
+      'fecha_llegada': fechaLlegada.toIso8601String(),
+      'descuento_rescate': descuentoRescate,
+    };
+  }
+
+  /// Devuelve una copia del [Producto] reemplazando los campos indicados.
+  Producto copyWith({
+    String? id,
+    String? categoriaId,
+    String? nombre,
+    String? presentacion,
+    String? descripcion,
+    double? precio,
+    String? imagen,
+    int? stock,
+    DateTime? fechaLlegada,
+    int? descuentoRescate,
+  }) {
+    return Producto(
+      id: id ?? this.id,
+      categoriaId: categoriaId ?? this.categoriaId,
+      nombre: nombre ?? this.nombre,
+      presentacion: presentacion ?? this.presentacion,
+      descripcion: descripcion ?? this.descripcion,
+      precio: precio ?? this.precio,
+      imagen: imagen ?? this.imagen,
+      stock: stock ?? this.stock,
+      fechaLlegada: fechaLlegada ?? this.fechaLlegada,
+      descuentoRescate: descuentoRescate ?? this.descuentoRescate,
+    );
+  }
 
   /// Regla propuesta: stock = 0 es "Agotado".
   bool get agotado => stock == 0;
