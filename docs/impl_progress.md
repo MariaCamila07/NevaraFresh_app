@@ -1,6 +1,6 @@
 # Avance de la implementación · NevaraFresh · App de Domicilios
 
-Actualizado: 2026-12-01 · Hechas: 11 de 19
+Actualizado: 2026-12-01 · Hechas: 14 de 19
 
 Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `sdd-implementar` (`[x]`). Una tarea se marca cuando pasa `flutter analyze` sin errores. La prueba a mano la haces tú: si falla, desmárcala y vuelve a pedirla.
 
@@ -25,11 +25,14 @@ Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `s
 
 - [x] **T-07** Agregar `fromMap`, `toMap` y `copyWith` a `Categoria`, `Producto` y `Promocion`, e implementar `obtenerCategorias`, `obtenerProductos`, `obtenerPromociones` y `urlImagenProducto` en `CatalogoService` · CA-1, CA-2, CA-3, CA-4 · depende de: T-01
 - [x] **T-08** Conectar `HomeScreen`, `InicioPage` y `ProductoCard` a `CatalogoService` con estado cargando/error y reintentar, distintivo "Agotado" y ocultamiento de secciones si su tabla viene vacía · CA-1, CA-2, CA-3, CA-4 · depende de: T-07
+  - 2026-11-30: implementada con asistencia de IA (Claude) a partir de TS-03. Verificada con `flutter analyze` y `flutter test` sin errores, y prueba a mano en Chrome: catálogo desde Supabase, filtro por categoría, "Agotado" en Fresa y error con reintentar sin conexión.
 
 ## TS-04 · Detalle de producto fresco
 
-- [] **T-09** Agregar `fromMap`, `toMap` y `copyWith` a `AvisoDisponibilidad`, e implementar `obtenerProducto`, `obtenerAvisos`, `crearAviso` y `eliminarAviso` en `CatalogoService` · CA-1, CA-2, CA-3 · depende de: T-07
-- [ ] **T-10** Actualizar `ProductoDetalleScreen` y `HomeScreen` para consultar el producto en vivo, mantener deshabilitada la compra si está agotado, mostrar cargando/error con volver y persistir avisos · CA-1, CA-2, CA-3 · depende de: T-08, T-09
+- [x] **T-09** Agregar `fromMap`, `toMap` y `copyWith` a `AvisoDisponibilidad`, e implementar `obtenerProducto`, `obtenerAvisos`, `crearAviso` y `eliminarAviso` en `CatalogoService` · CA-1, CA-2, CA-3 · depende de: T-07
+  - 2026-12-01: implementada con asistencia de IA (Claude) a partir de TS-04: `fromMap`, `toMap` y `copyWith` en `AvisoDisponibilidad` y los métodos `obtenerProducto`, `obtenerAvisos`, `crearAviso` y `eliminarAviso` en `CatalogoService`. Verificada con `flutter analyze` y `flutter test` sin errores.
+- [x] **T-10** Actualizar `ProductoDetalleScreen` y `HomeScreen` para consultar el producto en vivo, mantener deshabilitada la compra si está agotado, mostrar cargando/error con volver y persistir avisos · CA-1, CA-2, CA-3 · depende de: T-08, T-09
+  - 2026-12-01: implementada con asistencia de IA (Claude) a partir de TS-04. Se decidió ocultar la línea "Llegó el..." cuando `fecha_llegada` viene vacía y mostrar en el perfil solo los avisos cuyo producto ya cargó. Verificada con `flutter analyze` y `flutter test` sin errores, y prueba a mano: detalle en vivo, "Avísame" y "Quitar aviso" con la fila en `avisos_disponibilidad`, el aviso se conserva al recargar y error de red con volver al catálogo.
 
 ## TS-05 · Carrito de compras
 
