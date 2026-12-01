@@ -1,17 +1,17 @@
 # Avance de la implementación · NevaraFresh · App de Domicilios
 
-Actualizado: 2026-11-30 · Hechas: 0 de 19
+Actualizado: 2026-11-30 · Hechas: 3 de 19
 
 Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `sdd-implementar` (`[x]`). Una tarea se marca cuando pasa `flutter analyze` sin errores. La prueba a mano la haces tú: si falla, desmárcala y vuelve a pedirla.
 
 ## Configuración inicial
 
-- [ ] **T-01** Agregar `supabase_flutter` a `pubspec.yaml`, inicializar Supabase en `lib/main.dart` con `String.fromEnvironment` (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`) y crear los servicios base (`lib/services/auth_service.dart`, `lib/services/catalogo_service.dart`, `lib/services/pedido_service.dart`) · base · depende de: ninguna
+- [x] **T-01** Agregar `supabase_flutter` a `pubspec.yaml`, inicializar Supabase en `lib/main.dart` con `String.fromEnvironment` (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`) y crear los servicios base (`lib/services/auth_service.dart`, `lib/services/catalogo_service.dart`, `lib/services/pedido_service.dart`) · base · depende de: ninguna
 
 ## TS-01 · Autenticación e ingreso de clientes
 
-- [ ] **T-02** Implementar `fromMap`, `toMap` y `copyWith` en `Cliente` y los métodos `signIn`, `signUp` (Auth + inserción en `clientes` con el `uuid`), `signOut` y `obtenerPerfil` en `AuthService` · CA-1, CA-2, CA-4, CA-5, CA-6, CA-7 · depende de: T-01
-- [ ] **T-03** Conectar `LoginScreen` y `RegistroScreen` a `AuthService` con validación de campos, estado cargando, errores visibles y sin referencias a `datos_simulados.dart` · CA-1, CA-2, CA-3, CA-4, CA-5, CA-6 · depende de: T-02
+- [x] **T-02** Implementar `fromMap`, `toMap` y `copyWith` en `Cliente` y los métodos `signIn`, `signUp` (Auth + inserción en `clientes` con el `uuid`), `signOut` y `obtenerPerfil` en `AuthService` · CA-1, CA-2, CA-4, CA-5, CA-6, CA-7 · depende de: T-01
+- [x] **T-03** Conectar `LoginScreen` y `RegistroScreen` a `AuthService` con validación de campos, estado cargando, errores visibles y sin referencias a `datos_simulados.dart` · CA-1, CA-2, CA-3, CA-4, CA-5, CA-6 · depende de: T-02
 - [ ] **T-04** Conectar el cierre de sesión en `HomeScreen` con `AuthService.signOut()` y resolver la ruta inicial en `lib/main.dart` según sesión activa · CA-7 · depende de: T-02
 
 ## TS-02 · Perfil del cliente

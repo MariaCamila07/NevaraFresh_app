@@ -3,22 +3,25 @@ import 'package:nevarapp/components/boton_primario.dart';
 import 'package:nevarapp/components/boton_secundario.dart';
 import 'package:nevarapp/components/campo_texto.dart';
 import 'package:nevarapp/core/tema.dart';
-import 'package:nevarapp/data/datos_simulados.dart';
+import 'package:nevarapp/services/auth_service.dart';
 
-/// Entrar. La autenticación es simulada con el cliente de ejemplo.
+/// Pantalla de ingreso con correo y contraseña mediante [AuthService].
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  final AuthService authService;
+
+  const LoginScreen({super.key, this.authService = const AuthService()});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _correoController = TextEditingController(text: clienteDemo.correo);
-  final _contrasenaController = TextEditingController(text: contrasenaDemo);
+  final _correoController = TextEditingController();
+  final _contrasenaController = TextEditingController();
+  bool _cargando = false;
   String? _error;
 
-  void _entrar() {
+  Future<void> _entrar() async {
     final correo = _correoController.text.trim();
     final contrasena = _contrasenaController.text;
     if (correo.isEmpty || contrasena.isEmpty) {
@@ -27,18 +30,32 @@ class _LoginScreenState extends State<LoginScreen> {
       });
       return;
     }
-    if (correo != clienteDemo.correo || contrasena != contrasenaDemo) {
+
+    setState(() {
+      _cargando = true;
+      _error = null;
+    });
+
+    try {
+      final cliente = await widget.authService.signIn(correo, contrasena);
+      if (!mounted) {
+        return;
+      }
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        '/home',
+        (route) => false,
+        arguments: cliente,
+      );
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
       setState(() {
-        _error = 'Correo o contraseña incorrectos';
+        _cargando = false;
+        _error = AuthService.mensajeError(error);
       });
-      return;
     }
-    Navigator.pushNamedAndRemoveUntil(
-      context,
-      '/home',
-      (route) => false,
-      arguments: clienteDemo,
-    );
   }
 
   @override
@@ -72,11 +89,21 @@ class _LoginScreenState extends State<LoginScreen> {
                   oculto: true,
                   error: _error,
                 ),
-                BotonPrimario(texto: 'Entrar', onPressed: () => _entrar()),
+                if (_cargando)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: LinearProgressIndicator(),
+                  ),
+                BotonPrimario(
+                  texto: _cargando ? 'Entrando...' : 'Entrar',
+                  onPressed: _cargando ? null : _entrar,
+                ),
                 const SizedBox(height: 8),
                 BotonSecundario(
                   texto: 'Crear cuenta',
-                  onPressed: () => Navigator.pushNamed(context, '/registro'),
+                  onPressed: _cargando
+                      ? null
+                      : () => Navigator.pushNamed(context, '/registro'),
                 ),
               ],
             ),

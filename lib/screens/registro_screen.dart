@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:nevarapp/components/boton_primario.dart';
 import 'package:nevarapp/components/campo_texto.dart';
-import 'package:nevarapp/models/cliente.dart';
+import 'package:nevarapp/services/auth_service.dart';
 
-/// Crear cuenta: arma un Cliente nuevo y entra a la app con él.
+/// Pantalla para crear una cuenta nueva y registrar el perfil en Supabase.
 class RegistroScreen extends StatefulWidget {
-  const RegistroScreen({super.key});
+  final AuthService authService;
+
+  const RegistroScreen({super.key, this.authService = const AuthService()});
 
   @override
   State<RegistroScreen> createState() => _RegistroScreenState();
@@ -15,28 +17,55 @@ class _RegistroScreenState extends State<RegistroScreen> {
   final _nombreController = TextEditingController();
   final _correoController = TextEditingController();
   final _contrasenaController = TextEditingController();
+  bool _cargando = false;
   String? _error;
 
-  void _crear() {
-    if (_nombreController.text.trim().isEmpty ||
-        _correoController.text.trim().isEmpty ||
-        _contrasenaController.text.isEmpty) {
+  Future<void> _crear() async {
+    final nombre = _nombreController.text.trim();
+    final correo = _correoController.text.trim();
+    final contrasena = _contrasenaController.text;
+    if (nombre.isEmpty || correo.isEmpty || contrasena.isEmpty) {
       setState(() {
         _error = 'Completa nombre, correo y contraseña';
       });
       return;
     }
-    final cliente = Cliente(
-      id: 'c-${DateTime.now().microsecondsSinceEpoch}',
-      nombre: _nombreController.text.trim(),
-      correo: _correoController.text.trim(),
-    );
-    Navigator.pushNamedAndRemoveUntil(
-      context,
-      '/home',
-      (route) => false,
-      arguments: cliente,
-    );
+    if (contrasena.length < 6) {
+      setState(() {
+        _error = 'La contraseña debe tener al menos 6 caracteres';
+      });
+      return;
+    }
+
+    setState(() {
+      _cargando = true;
+      _error = null;
+    });
+
+    try {
+      final cliente = await widget.authService.signUp(
+        nombre: nombre,
+        correo: correo,
+        contrasena: contrasena,
+      );
+      if (!mounted) {
+        return;
+      }
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        '/home',
+        (route) => false,
+        arguments: cliente,
+      );
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _cargando = false;
+        _error = AuthService.mensajeError(error);
+      });
+    }
   }
 
   @override
@@ -57,7 +86,15 @@ class _RegistroScreenState extends State<RegistroScreen> {
                 oculto: true,
                 error: _error,
               ),
-              BotonPrimario(texto: 'Crear cuenta', onPressed: () => _crear()),
+              if (_cargando)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: LinearProgressIndicator(),
+                ),
+              BotonPrimario(
+                texto: _cargando ? 'Creando cuenta...' : 'Crear cuenta',
+                onPressed: _cargando ? null : _crear,
+              ),
             ],
           ),
         ),
