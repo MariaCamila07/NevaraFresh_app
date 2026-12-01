@@ -1,0 +1,51 @@
+# Avance de la implementación · NevaraFresh · App de Domicilios
+
+Actualizado: 2026-11-30 · Hechas: 0 de 19
+
+Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `sdd-implementar` (`[x]`). Una tarea se marca cuando pasa `flutter analyze` sin errores. La prueba a mano la haces tú: si falla, desmárcala y vuelve a pedirla.
+
+## Configuración inicial
+
+- [ ] **T-01** Agregar `supabase_flutter` a `pubspec.yaml`, inicializar Supabase en `lib/main.dart` con `String.fromEnvironment` (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`) y crear los servicios base (`lib/services/auth_service.dart`, `lib/services/catalogo_service.dart`, `lib/services/pedido_service.dart`) · base · depende de: ninguna
+
+## TS-01 · Autenticación e ingreso de clientes
+
+- [ ] **T-02** Implementar `fromMap`, `toMap` y `copyWith` en `Cliente` y los métodos `signIn`, `signUp` (Auth + inserción en `clientes` con el `uuid`), `signOut` y `obtenerPerfil` en `AuthService` · CA-1, CA-2, CA-4, CA-5, CA-6, CA-7 · depende de: T-01
+- [ ] **T-03** Conectar `LoginScreen` y `RegistroScreen` a `AuthService` con validación de campos, estado cargando, errores visibles y sin referencias a `datos_simulados.dart` · CA-1, CA-2, CA-3, CA-4, CA-5, CA-6 · depende de: T-02
+- [ ] **T-04** Conectar el cierre de sesión en `HomeScreen` con `AuthService.signOut()` y resolver la ruta inicial en `lib/main.dart` según sesión activa · CA-7 · depende de: T-02
+
+## TS-02 · Perfil del cliente
+
+- [ ] **T-05** Agregar `image_picker` en `pubspec.yaml`, configurar permisos de galería en Android e iOS e implementar `actualizarFotoPerfil` y `urlFotoPerfil` en `AuthService` · CA-2, CA-4 · depende de: T-01, T-02
+- [ ] **T-06** Actualizar `EncabezadoPerfil`, `PerfilPage` y `HomeScreen` para mostrar foto desde Storage (o avatar con inicial), cambiar foto desde galería, manejar cancelación, estado cargando y `SnackBar` de error · CA-1, CA-2, CA-3, CA-4 · depende de: T-05
+
+## TS-03 · Catálogo de productos frescos
+
+- [ ] **T-07** Agregar `fromMap`, `toMap` y `copyWith` a `Categoria`, `Producto` y `Promocion`, e implementar `obtenerCategorias`, `obtenerProductos`, `obtenerPromociones` y `urlImagenProducto` en `CatalogoService` · CA-1, CA-2, CA-3, CA-4 · depende de: T-01
+- [ ] **T-08** Conectar `HomeScreen`, `InicioPage` y `ProductoCard` a `CatalogoService` con estado cargando/error y reintentar, distintivo "Agotado" y ocultamiento de secciones si su tabla viene vacía · CA-1, CA-2, CA-3, CA-4 · depende de: T-07
+
+## TS-04 · Detalle de producto fresco
+
+- [ ] **T-09** Agregar `fromMap`, `toMap` y `copyWith` a `AvisoDisponibilidad`, e implementar `obtenerProducto`, `obtenerAvisos`, `crearAviso` y `eliminarAviso` en `CatalogoService` · CA-1, CA-2, CA-3 · depende de: T-07
+- [ ] **T-10** Actualizar `ProductoDetalleScreen` y `HomeScreen` para consultar el producto en vivo, mantener deshabilitada la compra si está agotado, mostrar cargando/error con volver y persistir avisos · CA-1, CA-2, CA-3 · depende de: T-08, T-09
+
+## TS-05 · Carrito de compras
+
+- [ ] **T-11** Agregar `fromMap`, `toMap` y `copyWith` a `ItemCarrito` e implementar `obtenerCarrito`, `agregarAlCarrito`, `actualizarCantidadCarrito` y `eliminarItemCarrito` en `PedidoService` · CA-1, CA-2, CA-3, CA-4, CA-5, CA-6 · depende de: T-01, T-07
+- [ ] **T-12** Conectar `HomeScreen` y `CarritoScreen` a `PedidoService` para persistir ítems, bloquear agotados, mantener mínimo 1 unidad, retirar agotados y mostrar estado vacío/cargando/error · CA-1, CA-2, CA-3, CA-4, CA-5, CA-6 · depende de: T-10, T-11
+
+## TS-06 · Gestión de direcciones de entrega
+
+- [ ] **T-13** Agregar `fromMap`, `toMap` y `copyWith` a `Direccion` e implementar `obtenerDirecciones`, `crearDireccion` y `eliminarDireccion` en `PedidoService` · CA-1, CA-2, CA-4, CA-5, CA-6 · depende de: T-01
+- [ ] **T-14** Conectar `HomeScreen`, `DireccionesScreen`, `AgregarDireccionScreen` y `PerfilPage` a `PedidoService` para crear, seleccionar y eliminar direcciones en Supabase, ocultando la lista si viene vacía · CA-1, CA-2, CA-3, CA-4, CA-5, CA-6 · depende de: T-13
+
+## TS-07 · Resumen y confirmación de pedido
+
+- [ ] **T-15** Agregar `fromMap`, `toMap` y `copyWith` a `Pedido` y `DetallePedido`, e implementar `crearPedido` en `PedidoService` validando stock vigente y vaciando `items_carrito` · CA-1, CA-2, CA-3, CA-4 · depende de: T-11, T-13
+- [ ] **T-16** Conectar `CarritoScreen`, `HomeScreen` y `PedidoConfirmadoScreen` a `PedidoService.crearPedido` bloqueando confirmación con agotados, previniendo duplicados y manejando errores · CA-1, CA-2, CA-3, CA-4 · depende de: T-12, T-14, T-15
+
+## TS-08 · Historial y estado de pedidos
+
+- [ ] **T-17** Implementar `obtenerPedidos`, `obtenerDetallesPedidos` y `responderSustitucion` en `PedidoService` ordenando desde el más reciente · CA-1, CA-2, CA-3, CA-4 · depende de: T-15
+- [ ] **T-18** Conectar `HomeScreen`, `PedidosPage` y `PedidoDetalleScreen` a `PedidoService` con estado cargando/error, vacío con enlace al catálogo y ocultamiento de secciones vacías · CA-1, CA-2, CA-3, CA-4 · depende de: T-08, T-16, T-17
+- [ ] **T-19** Retirar el import de `datos_simulados.dart` en `GaleriaScreen`, eliminar `lib/data/datos_simulados.dart` y verificar cero referencias a datos simulados en el proyecto · base · depende de: T-03, T-08, T-18

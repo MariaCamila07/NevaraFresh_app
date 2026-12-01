@@ -1,154 +1,65 @@
-# Guía de Agentes de Desarrollo — NevaraFresh (AGENTS.md)
+# AGENTS.md
 
-Este documento sirve como contexto maestro, directriz de arquitectura y guía técnica para agentes de Inteligencia Artificial y desarrolladores que interactúen con el proyecto **nevarapp** (frontend en Flutter).
+## Qué es la app
 
----
+**NevaraFresh · App de Domicilios** es una aplicación móvil en Flutter **exclusivamente para clientes finales** que compran productos frescos a domicilio (según `docs/prd.md`).
 
-## 1. Contexto General del Proyecto
+Desde la app, el cliente registrado puede:
+- Iniciar sesión y crear una cuenta.
+- Consultar el catálogo de productos frescos por categorías, promociones y detalle de cada producto.
+- Armar su carrito de compras, seleccionar o registrar direcciones de entrega y confirmar pedidos.
+- Consultar el historial y el estado de sus pedidos, y gestionar su perfil básico.
 
-### 1.1 ¿Qué es NevaraFresh?
-**NevaraFresh** es una iniciativa orientada a la comercialización, distribución y abastecimiento eficiente de productos frescos.
+No incluye sistemas internos de NevaraFresh (inventarios, compras, logística, proveedores), app para repartidores, pasarelas de pago reales, cupones, chat de soporte ni reseñas de productos. Tampoco forma parte de esta app ninguna red operativa interna.
 
-El proyecto frontend en **Flutter** comprende dos ejes documentados clave en `docs/`:
-1. **Aplicación para Clientes (Domicilios):** Experiencia de usuario orientada al recorrido de compra, catálogo de frescos, carrito y seguimiento de pedidos.
-2. **Red Operativa y Colaborativa (85 Tiendas):** Modelo de datos para la comunicación interna, mermas, alertas y coordinación logística entre personal de sucursales y administración central.
+## Stack y configuración
 
-### 1.2 Alcance de la Aplicación de Clientes
-* **Catálogo de productos:** Explorar y consultar productos frescos organizados por categorías.
-* **Detalle del producto:** Visualización de características, precios e información nutricional o de presentación.
-* **Carrito de compras:** Selección de ítems, adición/disminución de cantidades y cálculo de montos.
-* **Dirección y entrega:** Registro o selección de direcciones para entrega a domicilio.
-* **Checkout y Confirmación:** Resumen de la compra previo a la orden final.
-* **Seguimiento de pedidos:** Consulta de historial de pedidos y visualización de sus estados actuales.
-* **Perfil de usuario:** Datos básicos del cliente, preferencias y configuración de cuenta.
+- **Frontend:** Flutter / Dart (`lib/main.dart`).
+- **Backend (Supabase):** paquete `supabase_flutter`, usando:
+  - **Auth:** registro, inicio y cierre de sesión con correo y contraseña.
+  - **Postgres (PostgREST):** tablas operativas definidas en `supabase/migrations/20261130_initial_schema.sql`.
+  - **Storage:** buckets públicos `productos` (imágenes del catálogo) y `fotos_perfil` (fotos de perfil de clientes). En las tablas solo se guarda la ruta del archivo en Storage.
+- **Paquete adicional permitido:** `image_picker` (para seleccionar la foto de perfil desde galería).
+- **Credenciales de Supabase:** la URL y la publishable key se leen en tiempo de compilación/ejecución con `String.fromEnvironment` mediante `--dart-define` (`SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY`). Nunca deben ir escritas en el código ni debe incluirse la `service_role` key.
 
-### 1.3 Límites del Alcance (Qué NO incluye)
-* No es un panel administrativo ni ERP de inventario global.
-* No sustituye una aplicación dedicada e independiente de repartidores (a menos que se especifique un módulo puntual de visualización de entregas).
-* No asumir procesos internos, pasarelas de pago definitivas ni reglas de negocio sin previa confirmación o especificación funcional.
+## Registro y autenticación
 
----
+- `AuthService.signUp` crea la cuenta en Supabase Auth, obtiene el `uuid` del usuario recién creado y después inserta la fila en `public.clientes` usando ese mismo `id` como llave primaria.
+- Toda la información del cliente en la base de datos (`clientes`, `direcciones`, `items_carrito`, `avisos_disponibilidad` y `pedidos`) referencia ese `uuid` de Supabase Auth.
 
-## 2. Propuesta del Modelo de Datos (Supabase)
+## Base de datos (`supabase/migrations/20261130_initial_schema.sql`)
 
-La persistencia y el esquema de datos documentados en `docs/propuesta_base_de_datos_supabase_neverafresh (1).md` soportan la red comunitaria y operativa entre las 85 tiendas de NeveraFresh, así como el perfilado de usuarios.
+Las tablas vigentes del proyecto son únicamente las definidas en la migración inicial (sin RLS activo; permisos otorgados a `anon` y `authenticated`):
 
-### 2.1 Entidades y Esquema
+- `clientes`: `id` (`uuid`, PK ref `auth.users(id)`), `nombre` (`text`), `correo` (`text`, único), `foto_url` (`text`, nullable).
+- `direcciones`: `id` (`uuid`, PK), `cliente_id` (`uuid`, FK a `clientes`), `direccion` (`text`), `ciudad` (`text`).
+- `categorias`: `id` (`uuid`, PK), `nombre` (`text`), `emoji` (`text`, nullable).
+- `productos`: `id` (`uuid`, PK), `categoria_id` (`uuid`, FK a `categorias`), `nombre` (`text`), `presentacion` (`text`), `descripcion` (`text`, nullable), `precio` (`numeric(10,2)`), `imagen` (`text`, nullable), `stock` (`int`), `fecha_llegada` (`timestamptz`, nullable), `descuento_rescate` (`int`, nullable).
+- `promociones`: `id` (`uuid`, PK), `categoria_id` (`uuid`, FK a `categorias`), `titulo` (`text`), `subtitulo` (`text`, nullable), `ciudad` (`text`, nullable), `imagen` (`text`, nullable), `fecha_inicio` (`timestamptz`, nullable), `fecha_fin` (`timestamptz`, nullable).
+- `pedidos`: `id` (`int`, identity PK), `cliente_id` (`uuid`, FK a `clientes`), `direccion_id` (`uuid`, FK a `direcciones`), `fecha` (`timestamptz`), `estado` (`text`: `'Recibido'`, `'Preparando'`, `'En camino'`, `'Entregado'`), `total` (`numeric(10,2)`).
+- `detalle_pedido`: `id` (`uuid`, PK), `pedido_id` (`int`, FK a `pedidos`), `producto_id` (`uuid`, FK a `productos`), `cantidad` (`int`), `precio_unitario` (`numeric(10,2)`), `subtotal` (`numeric(10,2)`), `sustituto_id` (`uuid`, nullable FK a `productos`), `estado_sustitucion` (`text`, nullable: `'Pendiente'`, `'Aceptada'`, `'Rechazada'`).
+- `items_carrito`: `id` (`uuid`, PK), `cliente_id` (`uuid`, FK a `clientes`), `producto_id` (`uuid`, FK a `productos`), `cantidad` (`int`), único por `(cliente_id, producto_id)`.
+- `avisos_disponibilidad`: `id` (`uuid`, PK), `cliente_id` (`uuid`, FK a `clientes`), `producto_id` (`uuid`, FK a `productos`), `fecha_solicitud` (`timestamptz`).
 
-#### `usuarios`
-Representa al personal operativo (administradores de tienda, administradores logísticos, conductores de domicilios) y perfiles base del sistema.
-* `id` (`UUID`, PK): Identificador único del usuario.
-* `nombre` (`TEXT`): Nombre completo del colaborador o usuario.
-* `usuario` (`TEXT`, UNIQUE): Nombre de usuario/alias para ingreso al sistema.
-* `cargo` (`TEXT`): Rol o cargo laboral (ej. *"Gerente de Tienda"*, *"Logística / Domiciliario"*, *"Administrador Central"*).
-* `correo` (`TEXT`, UNIQUE): Correo corporativo o de contacto.
-* `ciudad` (`TEXT`): Ciudad de la sucursal asignada.
-* `foto_url` (`TEXT`): URL de la imagen de perfil o avatar.
+No inventes tablas, columnas ni buckets adicionales sin consultar primero.
 
-#### `publicaciones`
-Novedades de la red de tiendas, avisos de excedentes/mermas, alertas de desabastecimiento o comunicados operativos.
-* `id` (`UUID`, PK): Identificador único de la publicación.
-* `usuario_id` (`UUID`, FK `usuarios.id`): Usuario que emite la publicación.
-* `texto` (`TEXT`): Contenido del mensaje, novedad o alerta operativa.
-* `fecha` (`TIMESTAMPTZ`): Fecha y hora de creación del registro.
+## Estructura de `lib/`
 
-#### `seguidores`
-Relación de seguimiento entre usuarios (ej. gerentes que siguen tiendas nodales o coordinadores que supervisan ciertos domiciliarios).
-* `id` (`UUID`, PK): Identificador único de la relación.
-* `seguidor_id` (`UUID`, FK `usuarios.id`): Usuario que sigue a otro.
-* `seguido_id` (`UUID`, FK `usuarios.id`): Usuario al cual se sigue.
+- `lib/main.dart`: `MaterialApp` con la configuración de tema y tabla de rutas nombradas (`/` para login, `/registro`, `/home`, `/producto`, `/carrito`, `/direcciones`, `/agregar-direccion`, `/confirmado`, `/pedido`, `/galeria`).
+- `lib/components/`: widgets reutilizables de la interfaz (tarjetas, botones, campos de texto, encabezados, etiquetas de estado, barra de navegación, etc.).
+- `lib/core/`: utilidades y configuración compartida (`tema.dart`, `formato.dart`, `calculos.dart`).
+- `lib/data/`: datos simulados temporales (`datos_simulados.dart`) en proceso de reemplazo por los servicios de Supabase.
+- `lib/models/`: modelos de dominio y argumentos de navegación (`cliente.dart`, `direccion.dart`, `categoria.dart`, `producto.dart`, `promocion.dart`, `pedido.dart`, `detalle_pedido.dart`, `item_carrito.dart`, `aviso_disponibilidad.dart`, `argumentos.dart`).
+- `lib/pages/`: vistas de las pestañas principales dentro de `HomeScreen` (`inicio_page.dart`, `pedidos_page.dart`, `perfil_page.dart`).
+- `lib/screens/`: pantallas con `Scaffold` (`login_screen.dart`, `registro_screen.dart`, `home_screen.dart`, `producto_detalle_screen.dart`, `carrito_screen.dart`, `direcciones_screen.dart`, `agregar_direccion_screen.dart`, `pedido_confirmado_screen.dart`, `pedido_detalle_screen.dart`, `galeria_screen.dart`).
+- *(Capa de servicios en `lib/services/` por crear según `docs/impl_progress.md` y `docs/architectural_spine.md`: `auth_service.dart`, `catalogo_service.dart`, `pedido_service.dart` para desacoplar Supabase de la UI).*
 
-#### `mensajes`
-Chat directo e interconectado entre gerentes de tienda, domiciliarios y administradores para coordinación en tiempo real.
-* `id` (`UUID`, PK): Identificador único del mensaje.
-* `emisor_id` (`UUID`, FK `usuarios.id`): Usuario emisor del mensaje.
-* `receptor_id` (`UUID`, FK `usuarios.id`): Usuario receptor/destinatario.
-* `texto` (`TEXT`): Contenido del mensaje transmitido.
-* `hora` (`TIMESTAMPTZ`): Marca de tiempo del envío.
+## Documentos
 
-### 2.2 Relaciones Clave
-* **Usuario -> Publicaciones (1:N):** Un usuario puede registrar múltiples publicaciones (`publicaciones.usuario_id -> usuarios.id`).
-* **Usuario -> Seguidores (N:M autoreferencial):** Conexión bidireccional mediante `seguidores.seguidor_id` y `seguidores.seguido_id`.
-* **Usuario -> Mensajes (1:N emisor, 1:N receptor):** Un usuario gestiona interacciones como emisor (`mensajes.emisor_id`) y como receptor (`mensajes.receptor_id`).
-
----
-
-## 3. Arquitectura y Estructura del Código Frontend
-
-La aplicación está construida con **Flutter** y **Dart**.
-
-### 3.1 Estructura Recomendada de `lib/`
-Para garantizar la separación entre interfaces visuales, lógica de negocio y modelos de datos:
-
-```
-lib/
-├── core/                                      # Utilidades globales, temas, constantes
-│   ├── constants/
-│   ├── theme/
-│   └── utils/
-├── data/                                      # Capa de datos y persistencia
-│   ├── datasources/                           # Conexión Supabase / API / Local
-│   ├── models/                                # Modelos Dart serializables (fromMap/toMap)
-│   │   ├── usuario_model.dart
-│   │   ├── publicacion_model.dart
-│   │   ├── mensaje_model.dart
-│   │   ├── seguidor_model.dart
-│   │   └── producto_model.dart (catálogo cliente)
-│   └── repositories/                          # Implementaciones de repositorios
-├── domain/                                    # Capa de dominio (si aplica arquitectura limpia)
-│   ├── entities/
-│   └── repositories/
-├── presentation/                              # Capa visual (UI)
-│   ├── screens/                               # Pantallas principales
-│   │   ├── catalog/                           # Catálogo de productos frescos
-│   │   ├── cart/                              # Carrito de compras
-│   │   ├── orders/                            # Historial y seguimiento de pedidos
-│   │   ├── operational/                       # Módulos operativos / mensajería / mermas
-│   │   └── profile/                           # Perfil de usuario
-│   └── widgets/                               # Componentes visuales reutilizables
-└── main.dart                                  # Punto de entrada de la aplicación
-```
-
----
-
-## 4. Directrices de Implementación para Agentes
-
-1. **Separación de Responsabilidades:** Nunca acoplar consultas directas a base de datos dentro de los widgets de presentación. Encapsular la lógica en servicios o repositorios y modelos dedicados.
-2. **Inmutabilidad y Tipado Estricto:**
-   * Utilizar clases de modelo con campos `final`.
-   * Implementar constructores nombrados para deserialización segura (`factory Model.fromJson(Map<String, dynamic> json)`) y serialización (`Map<String, dynamic> toJson()`).
-   * Manejar de forma nula-segura (`null safety`) los tipos devueltos por la base de datos Supabase.
-3. **No Suponer Lógica No Definida:**
-   * Si una funcionalidad, regla de cálculo de precios, pasarela de pago o integración externa no está especificada en `docs/`, consultar antes de asumir o simularla limpiamente mediante contratos/interfaces mock.
-4. **Respeto a la Identidad Visual y Experiencia:**
-   * Priorizar una navegación clara, minimalista y adaptada a la venta de productos frescos y a la agilidad operativa.
-   * Mantener consistencia en temas (colores, tipografía y espaciados).
-5. **Calidad de Código y Documentación:**
-   * Preservar los comentarios existentes.
-   * Ejecutar análisis estático con `flutter analyze` y asegurar ausencia de advertencias o errores.
-
----
-
-## 5. Comandos de Referencia
-
-Ejecutar estos comandos en la raíz del proyecto Flutter:
-
-```powershell
-# Obtener dependencias
-flutter pub get
-
-# Ejecutar análisis estático
-flutter analyze
-
-# Ejecutar pruebas unitarias / de widgets
-flutter test
-
-# Ejecutar la aplicación en modo desarrollo
-flutter run
-```
-
----
-
-## 6. Referencias Documentales
-* [Contexto de la Aplicación](file:///D:/Estudio/Universidades/Icesi/5%20Semestre/Seminario%20en%20Ingenieria%20de%20software/Proyecto/NevaraFresh_aplicaci-nFrontend/nevarapp/docs/Context.md)
-* [Propuesta Base de Datos Supabase](file:///D:/Estudio/Universidades/Icesi/5%20Semestre/Seminario%20en%20Ingenieria%20de%20software/Proyecto/NevaraFresh_aplicaci-nFrontend/nevarapp/docs/propuesta_base_de_datos_supabase_neverafresh%20(1).md)
+La documentación de referencia del proyecto está en `docs/`:
+- `docs/prd.md`: PRD con el problema, usuarios, objetivos, alcance y restricciones de la app de domicilios.
+- `docs/requisitos.md`: requisitos funcionales (`RF-xx`) y no funcionales (`RNF-xx`).
+- `docs/architectural_spine.md`: spine arquitectónica (diagrama, stack, alcance por servicio e invariantes `AD-xx`).
+- `docs/specs/`: especificaciones funcionales (`F-01` a `F-08`), sin detalles tecnológicos.
+- `docs/tecnicas/`: especificaciones técnicas (`TS-01` a `TS-08`), una por spec funcional, con sus tareas `T-xx`.
+- `docs/impl_progress.md`: registro de avance de implementación de las tareas (`T-01` a `T-19`).
