@@ -1,7 +1,7 @@
 ---
 id: TS-08
 titulo: Historial y estado de pedidos
-version: 0.1.0
+version: 0.1.1
 fecha: 2026-11-30
 estado: borrador
 funcional: F-08 0.1.0
@@ -33,7 +33,9 @@ Consulta los pedidos del cliente y su detalle desde `public.pedidos` y `public.d
 ## Datos
 
 - Tabla `public.pedidos`: filtrado por `cliente_id`, ordenado por `fecha` descendente (`order('fecha', ascending: false)`).
-- Tabla `public.detalle_pedido`: filtrado por `pedido_id in (...)`.
+- Tabla `public.detalle_pedido`: filtrado por `pedido_id in (...)`; si la lista `pedidoIds` viene vacía, `obtenerDetallesPedidos` devuelve `[]` sin consultar Supabase.
+
+- `responderSustitucion`: al aceptar, quien llama (T-18) entrega el `detalle` con el precio del sustituto y el total recalculado. Son dos escrituras sin transacción; reintentar con los mismos datos las deja consistentes.
 
 ## Paquetes y plataformas
 
@@ -54,4 +56,5 @@ Consulta los pedidos del cliente y su detalle desde `public.pedidos` y `public.d
 
 ## Historial
 
+- 0.1.1 · 2026-11-30 · Se precisa que `obtenerDetallesPedidos` devuelve `[]` sin consultar Supabase cuando `pedidoIds` está vacía.
 - 0.1.0 · 2026-11-30 · Primera versión técnica basada en `F-08` `0.1.0`.

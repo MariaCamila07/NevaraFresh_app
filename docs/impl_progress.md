@@ -1,6 +1,6 @@
 # Avance de la implementación · NevaraFresh · App de Domicilios
 
-Actualizado: 2026-11-30 · Hechas: 7 de 19
+Actualizado: 2026-12-01 · Hechas: 11 de 19
 
 Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `sdd-implementar` (`[x]`). Una tarea se marca cuando pasa `flutter analyze` sin errores. La prueba a mano la haces tú: si falla, desmárcala y vuelve a pedirla.
 
@@ -33,21 +33,25 @@ Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `s
 
 ## TS-05 · Carrito de compras
 
-- [ ] **T-11** Agregar `fromMap`, `toMap` y `copyWith` a `ItemCarrito` e implementar `obtenerCarrito`, `agregarAlCarrito`, `actualizarCantidadCarrito` y `eliminarItemCarrito` en `PedidoService` · CA-1, CA-2, CA-3, CA-4, CA-5, CA-6 · depende de: T-01, T-07
+- [x] **T-11** Agregar `fromMap`, `toMap` y `copyWith` a `ItemCarrito` e implementar `obtenerCarrito`, `agregarAlCarrito`, `actualizarCantidadCarrito` y `eliminarItemCarrito` en `PedidoService` · CA-1, CA-2, CA-3, CA-4, CA-5, CA-6 · depende de: T-01, T-07
+  - 2026-11-30: implementada con Antigravity a partir de TS-05. Verificada con `flutter analyze` sin errores y `flutter test` (26/26), incluyendo pruebas de `ItemCarrito` (`fromMap`, `toMap`, `copyWith`) y `PedidoService` contra servidor HTTP local verificando `obtenerCarrito`, `agregarAlCarrito` (`upsert` con `on_conflict=cliente_id,producto_id`), `actualizarCantidadCarrito` y `eliminarItemCarrito`.
 - [ ] **T-12** Conectar `HomeScreen` y `CarritoScreen` a `PedidoService` para persistir ítems, bloquear agotados, mantener mínimo 1 unidad, retirar agotados y mostrar estado vacío/cargando/error · CA-1, CA-2, CA-3, CA-4, CA-5, CA-6 · depende de: T-10, T-11
 
 ## TS-06 · Gestión de direcciones de entrega
 
-- [ ] **T-13** Agregar `fromMap`, `toMap` y `copyWith` a `Direccion` e implementar `obtenerDirecciones`, `crearDireccion` y `eliminarDireccion` en `PedidoService` · CA-1, CA-2, CA-4, CA-5, CA-6 · depende de: T-01
+- [x] **T-13** Agregar `fromMap`, `toMap` y `copyWith` a `Direccion` e implementar `obtenerDirecciones`, `crearDireccion` y `eliminarDireccion` en `PedidoService` · CA-1, CA-2, CA-4, CA-5, CA-6 · depende de: T-01
+  - 2026-11-30: implementada con Antigravity a partir de TS-06 (incluyendo manejo de error de llave foránea `23503` al intentar borrar una dirección usada en un pedido). Verificada con `flutter analyze` sin errores y `flutter test` (32/32), incluyendo pruebas de `Direccion` (`fromMap`, `toMap`, `copyWith`) y `PedidoService` contra servidor HTTP local (`obtenerDirecciones`, `crearDireccion`, `eliminarDireccion` y respuesta ante código `23503`).
 - [ ] **T-14** Conectar `HomeScreen`, `DireccionesScreen`, `AgregarDireccionScreen` y `PerfilPage` a `PedidoService` para crear, seleccionar y eliminar direcciones en Supabase, ocultando la lista si viene vacía · CA-1, CA-2, CA-3, CA-4, CA-5, CA-6 · depende de: T-13
 
 ## TS-07 · Resumen y confirmación de pedido
 
-- [ ] **T-15** Agregar `fromMap`, `toMap` y `copyWith` a `Pedido` y `DetallePedido`, e implementar `crearPedido` en `PedidoService` validando stock vigente y vaciando `items_carrito` · CA-1, CA-2, CA-3, CA-4 · depende de: T-11, T-13
+- [x] **T-15** Agregar `fromMap`, `toMap` y `copyWith` a `Pedido` y `DetallePedido`, e implementar `crearPedido` en `PedidoService` validando stock vigente y vaciando `items_carrito` · CA-1, CA-2, CA-3, CA-4 · depende de: T-11, T-13
+  - 2026-11-30: implementada con Antigravity a partir de TS-07 (sin descontar `productos.stock`, borrando el pedido creado si falla `detalle_pedido` y vaciando `items_carrito` solo cuando todo sale bien). En revisión se detectó el riesgo de crear pedidos duplicados si fallaba el borrado de `items_carrito` tras guardar `pedidos` y `detalle_pedido`; se corrigió para devolver el pedido exitoso con `carritoVaciado: false` sin lanzar error para que T-16 limpie el carrito. Verificada con `flutter analyze` sin errores y `flutter test` (38/38), incluyendo pruebas de `Pedido`, `DetallePedido` (`toMap` con `subtotal`) y `PedidoService.crearPedido` contra servidor HTTP local (flujo exitoso, bloqueo por `stock == 0`, compensación al fallar `detalle_pedido` y retorno exitoso con `carritoVaciado: false` al fallar el borrado de `items_carrito`).
 - [ ] **T-16** Conectar `CarritoScreen`, `HomeScreen` y `PedidoConfirmadoScreen` a `PedidoService.crearPedido` bloqueando confirmación con agotados, previniendo duplicados y manejando errores · CA-1, CA-2, CA-3, CA-4 · depende de: T-12, T-14, T-15
 
 ## TS-08 · Historial y estado de pedidos
 
-- [ ] **T-17** Implementar `obtenerPedidos`, `obtenerDetallesPedidos` y `responderSustitucion` en `PedidoService` ordenando desde el más reciente · CA-1, CA-2, CA-3, CA-4 · depende de: T-15
+- [x] **T-17** Implementar `obtenerPedidos`, `obtenerDetallesPedidos` y `responderSustitucion` en `PedidoService` ordenando desde el más reciente · CA-1, CA-2, CA-3, CA-4 · depende de: T-15
+  - 2026-12-01: implementada con Antigravity a partir de TS-08 (tres métodos y sus pruebas). Revisada y cerrada con asistencia de IA (Claude): se aclaró en el código y en TS-08 cómo usar `responderSustitucion`, y se corrigió la prueba de orden descendente, que fallaba. Verificada con `flutter analyze` y `flutter test` sin errores, ejecutados por la estudiante. Falta la prueba a mano, que depende de T-18.
 - [ ] **T-18** Conectar `HomeScreen`, `PedidosPage` y `PedidoDetalleScreen` a `PedidoService` con estado cargando/error, vacío con enlace al catálogo y ocultamiento de secciones vacías · CA-1, CA-2, CA-3, CA-4 · depende de: T-08, T-16, T-17
 - [ ] **T-19** Retirar el import de `datos_simulados.dart` en `GaleriaScreen`, eliminar `lib/data/datos_simulados.dart` y verificar cero referencias a datos simulados en el proyecto · base · depende de: T-03, T-08, T-18
