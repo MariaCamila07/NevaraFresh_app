@@ -21,7 +21,7 @@ Valida en vivo desde Supabase que ninguno de los productos del carrito esté ago
 
 - `lib/models/pedido.dart` · **cambia** · agrega `fromMap`, `toMap` y `copyWith` **(T-15)**.
 - `lib/models/detalle_pedido.dart` · **cambia** · agrega `fromMap`, `toMap` (incluyendo `subtotal` que exige `detalle_pedido.subtotal not null`) y `copyWith` **(T-15)**.
-- `lib/services/pedido_service.dart` · **cambia** · implementa `crearPedido({required String clienteId, required String direccionId, required List<ItemCarrito> items}) → Future<({Pedido pedido, List<DetallePedido> detalles, List<Producto> productosActualizados})>` que reconsulta `productos`, bloquea si algún ítem quedó con `stock == 0`, inserta en `pedidos` y `detalle_pedido`, y limpia `items_carrito` **(T-15)**.
+- `lib/services/pedido_service.dart` · **cambia** · implementa `crearPedido({required String clienteId, required String direccionId, required List<ItemCarrito> items}) → Future<({Pedido pedido, List<DetallePedido> detalles, List<Producto> productosActualizados, bool carritoVaciado})>` que reconsulta `productos` sin descontar `productos.stock`, bloquea si algún ítem quedó con `stock == 0`, inserta en `pedidos` y `detalle_pedido` (si falla `detalle_pedido`, borra el pedido recién creado), e intenta limpiar `items_carrito`; si falla el borrado de `items_carrito`, no lanza error y devuelve `carritoVaciado: false` para que T-16 lo limpie sin crear otro pedido **(T-15)**.
 - `lib/screens/carrito_screen.dart` · **cambia** · incorpora estado `_confirmando` (`bool`) para deshabilitar `BarraTotal` / botón confirmar durante el envío, muestra alerta/resaltado indicando regresar al carrito si un producto se agotó y `SnackBar` de error si falla la red **(T-16)**.
 - `lib/screens/home_screen.dart` · **cambia** · conecta `_confirmarPedido` con `PedidoService.crearPedido`, actualiza `_productos`, `_pedidos`, `_detalles` y vacía `_carrito` solo tras confirmación exitosa **(T-16)**.
 - `lib/screens/pedido_confirmado_screen.dart` · **cambia** · recibe el `Pedido` confirmado con el `id` asignado por Postgres y navega de regreso a la pestaña de pedidos **(T-16)**.
@@ -48,10 +48,13 @@ Valida en vivo desde Supabase que ninguno de los productos del carrito esté ago
 - **T-16** Conectar `CarritoScreen`, `HomeScreen` y `PedidoConfirmadoScreen` a `PedidoService.crearPedido`, bloqueando confirmación si hay agotados o falta dirección, deshabilitando doble toque mientras carga y manejando error sin duplicar órdenes. · CA-1, CA-2, CA-3, CA-4 · depende de: T-12, T-14, T-15
   - Prueba: revisar resumen con producto y dirección, confirmar pedido (ver código `#id` generado por Postgres en `PedidoConfirmadoScreen` y carrito vacío); repetir bajando `stock` a `0` en Supabase antes de confirmar (ver bloqueo y aviso para retirar del carrito); probar sin red (ver error sin orden duplicada).
 
-## Preguntas abiertas
+## Decisiones
 
-- ¿Se descontará `productos.stock` desde la app al confirmar el pedido o se gestiona externamente en Postgres/backend? (En `20261130_initial_schema.sql` no hay trigger de descuento automático).
+- **Validación sin descuento de `productos.stock`:** La app no descuenta `productos.stock`; únicamente consulta y valida disponibilidad antes de crear el pedido.
+- **Compensación si falla `detalle_pedido` y vaciado del carrito:** Si falla la inserción en `detalle_pedido`, se borra el pedido recién creado en `pedidos` para no dejarlo incompleto; `items_carrito` solo se intenta vaciar cuando `pedidos` y `detalle_pedido` se guardaron bien. Si falla el borrado de `items_carrito`, `crearPedido` no lanza error y devuelve el pedido exitoso con `carritoVaciado: false` para que la capa de presentación (T-16) limpie el carrito sin crear una orden duplicada.
 
 ## Historial
 
+- 0.1.2 · 2026-11-30 · Se ajusta `crearPedido` para devolver `carritoVaciado: false` sin lanzar error si falla el borrado de `items_carrito` tras guardar pedido y detalle.
+- 0.1.1 · 2026-11-30 · Se registra la decisión de no descontar `productos.stock` desde la app, compensar el pedido si falla `detalle_pedido` y vaciar el carrito solo al finalizar con éxito.
 - 0.1.0 · 2026-11-30 · Primera versión técnica basada en `F-07` `0.2.0`.
