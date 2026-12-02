@@ -3,7 +3,7 @@ id: F-08
 titulo: Historial y estado de pedidos
 version: 0.1.0
 fecha: 2026-11-06
-estado: borrador
+estado: implementada
 autores: [Equipo NevaraFresh]
 requisitos: [RF-12, RF-13]
 depende_de: [F-07]

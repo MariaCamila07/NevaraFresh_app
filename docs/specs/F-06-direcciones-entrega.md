@@ -3,7 +3,7 @@ id: F-06
 titulo: Gestión de direcciones de entrega
 version: 0.3.0
 fecha: 2026-11-30
-estado: borrador
+estado: implementada
 autores: [Equipo NevaraFresh]
 requisitos: [RF-07, RF-17]
 depende_de: [F-01]

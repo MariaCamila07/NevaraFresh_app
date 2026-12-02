@@ -3,7 +3,7 @@ id: F-07
 titulo: Resumen y confirmación de pedido
 version: 0.2.0
 fecha: 2026-11-06
-estado: borrador
+estado: implementada
 autores: [Equipo NevaraFresh]
 requisitos: [RF-08, RF-09, RF-11]
 depende_de: [F-05, F-06]

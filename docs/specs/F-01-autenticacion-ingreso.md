@@ -3,7 +3,7 @@ id: F-01
 titulo: Autenticación e ingreso de clientes
 version: 0.2.0
 fecha: 2026-11-30
-estado: borrador
+estado: implementada
 autores: [Equipo NevaraFresh]
 requisitos: [RF-01, RF-14, RF-15]
 depende_de: []

@@ -3,7 +3,7 @@ id: F-03
 titulo: Catálogo de productos frescos
 version: 0.1.0
 fecha: 2026-11-06
-estado: borrador
+estado: implementada
 autores: [Equipo NevaraFresh]
 requisitos: [RF-03, RF-10]
 depende_de: [F-01]

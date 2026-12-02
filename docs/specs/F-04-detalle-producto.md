@@ -3,7 +3,7 @@ id: F-04
 titulo: Detalle de producto fresco
 version: 0.1.0
 fecha: 2026-11-06
-estado: borrador
+estado: implementada
 autores: [Equipo NevaraFresh]
 requisitos: [RF-04, RF-11]
 depende_de: [F-03]

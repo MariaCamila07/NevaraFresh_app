@@ -3,7 +3,7 @@ id: F-02
 titulo: Perfil del cliente
 version: 0.2.0
 fecha: 2026-11-30
-estado: borrador
+estado: implementada
 autores: [Equipo NevaraFresh]
 requisitos: [RF-02, RF-16]
 depende_de: [F-01]
