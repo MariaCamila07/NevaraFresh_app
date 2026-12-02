@@ -50,6 +50,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _cerrandoSesion = false;
   bool _cargandoFoto = false;
   bool _cargandoCatalogo = true;
+  bool _cargandoCarrito = false;
   String? _errorCatalogo;
   Cliente? _cliente;
   List<Categoria> _categorias = [];
@@ -71,6 +72,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _productos = [];
     _promociones = [];
     _cargandoCatalogo = true;
+    _cargandoCarrito = !esDemo;
     _errorCatalogo = null;
     _carrito = [];
     _avisos = [];
@@ -82,6 +84,29 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!esDemo) {
       unawaited(_cargarAvisos(cliente.id));
       unawaited(_cargarDirecciones(cliente.id));
+      unawaited(_cargarCarrito(cliente.id));
+    }
+  }
+
+  /// Consulta el carrito del cliente en Supabase (T-12).
+  Future<void> _cargarCarrito(String clienteId) async {
+    try {
+      final items = await widget.pedidoService.obtenerCarrito(clienteId);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _carrito = List.of(items);
+        _cargandoCarrito = false;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _cargandoCarrito = false;
+      });
+      _mostrarError(PedidoService.mensajeError(error));
     }
   }
 
@@ -246,31 +271,62 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  void _agregarAlCarrito(Producto producto, int cantidad) {
+  Future<void> _agregarAlCarrito(Producto producto, int cantidad) async {
     if (producto.agotado) {
+      _mostrarError('Este producto está agotado.');
       return;
     }
-    setState(() {
-      var indice = -1;
-      for (var i = 0; i < _carrito.length; i++) {
-        if (_carrito[i].productoId == producto.id) {
-          indice = i;
+    if (cantidad < 1 || _cargandoCarrito) {
+      return;
+    }
+    var indice = -1;
+    for (var i = 0; i < _carrito.length; i++) {
+      if (_carrito[i].productoId == producto.id) {
+        indice = i;
+        break;
+      }
+    }
+    final existente = indice == -1 ? 0 : _carrito[indice].cantidad;
+    final deseada = existente + cantidad;
+    final nuevaCantidad = deseada > producto.stock ? producto.stock : deseada;
+
+    final cliente = _cliente!;
+    if (cliente.id == clienteDemo.id) {
+      setState(() {
+        if (indice == -1) {
+          _carrito.add(ItemCarrito(
+            id: _nuevoId(),
+            clienteId: cliente.id,
+            productoId: producto.id,
+            cantidad: nuevaCantidad,
+          ));
+        } else {
+          _carrito[indice] = _carrito[indice].copyWith(cantidad: nuevaCantidad);
         }
+      });
+      return;
+    }
+
+    try {
+      final guardado = await widget.pedidoService.agregarAlCarrito(
+        clienteId: cliente.id,
+        productoId: producto.id,
+        cantidad: nuevaCantidad,
+      );
+      if (!mounted) {
+        return;
       }
-      if (indice == -1) {
-        _carrito.add(ItemCarrito(
-          id: _nuevoId(),
-          clienteId: _cliente!.id,
-          productoId: producto.id,
-          cantidad: cantidad > producto.stock ? producto.stock : cantidad,
-        ));
-      } else {
-        final nueva = _carrito[indice].cantidad + cantidad;
-        _carrito[indice] = _carrito[indice].copyWith(
-          cantidad: nueva > producto.stock ? producto.stock : nueva,
-        );
-      }
-    });
+      setState(() {
+        final actual = _carrito.indexWhere((i) => i.productoId == producto.id);
+        if (actual == -1) {
+          _carrito.add(guardado);
+        } else {
+          _carrito[actual] = guardado;
+        }
+      });
+    } catch (error) {
+      _mostrarError(PedidoService.mensajeError(error));
+    }
   }
 
   /// Si ya hay aviso del producto lo borra en Supabase; si no, lo crea.
@@ -353,7 +409,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     if (result is ResultadoDetalle) {
       if (result.accion == 'agregar') {
-        _agregarAlCarrito(producto, result.cantidad);
+        await _agregarAlCarrito(producto, result.cantidad);
       } else {
         await _alternarAviso(producto);
       }
@@ -362,34 +418,68 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // ---------- carrito ----------
 
-  List<ItemCarrito> _cambiarCantidad(String itemId, int delta) {
+  Future<List<ItemCarrito>> _cambiarCantidad(String itemId, int delta) async {
+    final indice = _carrito.indexWhere((i) => i.id == itemId);
+    if (indice == -1) {
+      return List.of(_carrito);
+    }
+    final actual = _carrito[indice];
+    final producto = buscarProducto(_productos, actual.productoId);
+    final nueva = actual.cantidad + delta;
+    if (nueva < 1 || nueva > producto.stock) {
+      return List.of(_carrito);
+    }
+    if (_cliente!.id == clienteDemo.id) {
+      setState(() {
+        _carrito[indice] = actual.copyWith(cantidad: nueva);
+      });
+      return List.of(_carrito);
+    }
+    final actualizado = await widget.pedidoService.actualizarCantidadCarrito(
+      itemId: itemId,
+      cantidad: nueva,
+    );
+    if (!mounted) {
+      return List.of(_carrito);
+    }
     setState(() {
-      for (var i = 0; i < _carrito.length; i++) {
-        if (_carrito[i].id == itemId) {
-          final producto = buscarProducto(_productos, _carrito[i].productoId);
-          final nueva = _carrito[i].cantidad + delta;
-          if (nueva >= 1 && nueva <= producto.stock) {
-            _carrito[i] = _carrito[i].copyWith(cantidad: nueva);
-          }
-        }
+      final pos = _carrito.indexWhere((i) => i.id == itemId);
+      if (pos != -1) {
+        _carrito[pos] = actualizado;
       }
     });
     return List.of(_carrito);
   }
 
-  List<ItemCarrito> _quitarItem(String itemId) {
+  Future<List<ItemCarrito>> _quitarItem(String itemId) async {
+    final indice = _carrito.indexWhere((i) => i.id == itemId);
+    if (indice == -1) {
+      return List.of(_carrito);
+    }
+    if (_cliente!.id == clienteDemo.id) {
+      setState(() {
+        _carrito.removeAt(indice);
+      });
+      return List.of(_carrito);
+    }
+    await widget.pedidoService.eliminarItemCarrito(itemId);
+    if (!mounted) {
+      return List.of(_carrito);
+    }
     setState(() {
-      for (var i = 0; i < _carrito.length; i++) {
-        if (_carrito[i].id == itemId) {
-          _carrito.removeAt(i);
-          break;
-        }
-      }
+      _carrito.removeWhere((i) => i.id == itemId);
     });
     return List.of(_carrito);
   }
 
   void _abrirCarrito() {
+    if (_cargandoCatalogo || _cargandoCarrito) {
+      return;
+    }
+    if (_errorCatalogo != null && _carrito.isNotEmpty) {
+      _mostrarError(_errorCatalogo!);
+      return;
+    }
     Navigator.pushNamed(
       context,
       '/carrito',
@@ -696,7 +786,7 @@ class _HomeScreenState extends State<HomeScreen> {
               productos: _productosCatalogo(),
               onCategoria: (id) => _filtrarCategoria(id),
               onAbrir: (producto) => _abrirProducto(producto),
-              onAgregar: (producto) => _agregarAlCarrito(producto, 1),
+              onAgregar: (producto) => unawaited(_agregarAlCarrito(producto, 1)),
               cargando: _cargandoCatalogo,
               error: _errorCatalogo,
               onReintentar: () => _reintentarCatalogo(),

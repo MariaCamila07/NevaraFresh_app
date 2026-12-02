@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nevarapp/components/etiqueta_estado.dart';
 import 'package:nevarapp/components/precio_producto.dart';
 import 'package:nevarapp/components/selector_cantidad.dart';
 import 'package:nevarapp/core/formato.dart';
@@ -43,11 +44,20 @@ class ItemCarritoTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
+                if (producto.agotado)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 4, bottom: 4),
+                    child: EtiquetaEstado(
+                      texto: 'Agotado',
+                      fondo: rojoClaro,
+                      color: rojo,
+                    ),
+                  ),
                 PrecioProducto(producto: producto, tamano: 14),
                 SelectorCantidad(
                   cantidad: item.cantidad,
-                  puedeMenos: item.cantidad > 1,
-                  puedeMas: item.cantidad < producto.stock,
+                  puedeMenos: !producto.agotado && item.cantidad > 1,
+                  puedeMas: !producto.agotado && item.cantidad < producto.stock,
                   onMenos: () => onMenos(),
                   onMas: () => onMas(),
                 ),

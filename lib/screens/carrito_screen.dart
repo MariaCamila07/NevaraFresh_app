@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:nevarapp/components/barra_total.dart';
 import 'package:nevarapp/components/boton_secundario.dart';
@@ -9,6 +11,7 @@ import 'package:nevarapp/core/calculos.dart';
 import 'package:nevarapp/models/argumentos.dart';
 import 'package:nevarapp/models/direccion.dart';
 import 'package:nevarapp/models/item_carrito.dart';
+import 'package:nevarapp/services/pedido_service.dart';
 
 /// Carrito: cantidades, dirección de entrega y total.
 /// Los datos viven en HomeScreen; aquí se muestra una copia que se refresca
@@ -27,6 +30,46 @@ class _CarritoScreenState extends State<CarritoScreen> {
     direcciones: [],
     seleccionadaId: null,
   );
+  bool _sincronizando = false;
+
+  Future<void> _sincronizar(
+    Future<List<ItemCarrito>> Function() accion,
+  ) async {
+    if (_sincronizando) {
+      return;
+    }
+    setState(() {
+      _sincronizando = true;
+    });
+    try {
+      final actualizados = await accion();
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _items = actualizados;
+        _sincronizando = false;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _sincronizando = false;
+      });
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(PedidoService.mensajeError(error)),
+          action: SnackBarAction(
+            label: 'Reintentar',
+            onPressed: () => unawaited(_sincronizar(accion)),
+          ),
+        ),
+      );
+    }
+  }
 
   Direccion? _direccionElegida() {
     for (final direccion in _direcciones.direcciones) {
@@ -83,18 +126,35 @@ class _CarritoScreenState extends State<CarritoScreen> {
     if (_args == null) {
       final recibidos = ModalRoute.of(context)!.settings.arguments as CarritoArgs;
       _args = recibidos;
-      _items = recibidos.items;
+      _items = List.of(recibidos.items);
       _direcciones = recibidos.direcciones;
     }
     final args = _args!;
     final direccion = _direccionElegida();
     return Scaffold(
-      appBar: AppBar(title: const Text('Carrito')),
+      appBar: AppBar(
+        title: const Text('Carrito'),
+        bottom: _sincronizando
+            ? const PreferredSize(
+                preferredSize: Size.fromHeight(4),
+                child: LinearProgressIndicator(),
+              )
+            : null,
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: _items.isEmpty
-              ? const EstadoVista(tipo: 'vacio', mensaje: 'Tu carrito está vacío')
+              ? Column(
+                  children: [
+                    const EstadoVista(tipo: 'vacio', mensaje: 'Tu carrito está vacío'),
+                    BotonSecundario(
+                      texto: 'Volver al catálogo',
+                      icono: Icons.arrow_back,
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
+                )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -102,15 +162,15 @@ class _CarritoScreenState extends State<CarritoScreen> {
                       ItemCarritoTile(
                         item: item,
                         producto: buscarProducto(args.productos, item.productoId),
-                        onMas: () => setState(() {
-                          _items = args.onCambiarCantidad(item.id, 1);
-                        }),
-                        onMenos: () => setState(() {
-                          _items = args.onCambiarCantidad(item.id, -1);
-                        }),
-                        onQuitar: () => setState(() {
-                          _items = args.onQuitar(item.id);
-                        }),
+                        onMas: () => unawaited(
+                          _sincronizar(() => args.onCambiarCantidad(item.id, 1)),
+                        ),
+                        onMenos: () => unawaited(
+                          _sincronizar(() => args.onCambiarCantidad(item.id, -1)),
+                        ),
+                        onQuitar: () => unawaited(
+                          _sincronizar(() => args.onQuitar(item.id)),
+                        ),
                       ),
                     const SeccionTitulo(titulo: 'Dirección de entrega'),
                     if (direccion == null)
@@ -123,7 +183,7 @@ class _CarritoScreenState extends State<CarritoScreen> {
                     BotonSecundario(
                       texto: 'Elegir o agregar dirección',
                       icono: Icons.edit_location_alt_outlined,
-                      onPressed: () => _elegirDireccion(args),
+                      onPressed: _sincronizando ? null : () => _elegirDireccion(args),
                     ),
                   ],
                 ),
@@ -135,7 +195,9 @@ class _CarritoScreenState extends State<CarritoScreen> {
               total: totalCarrito(_items, args.productos),
               textoBoton: 'Confirmar pedido',
               mensaje: direccion == null ? 'Falta la dirección de entrega' : null,
-              onPressed: direccion == null ? null : () => _confirmar(args),
+              onPressed: direccion == null || _sincronizando
+                  ? null
+                  : () => _confirmar(args),
             ),
     );
   }
