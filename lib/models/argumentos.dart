@@ -35,8 +35,8 @@ class CarritoArgs {
   final List<ItemCarrito> items;
   final List<Producto> productos;
   final EstadoDirecciones direcciones;
-  final List<ItemCarrito> Function(String itemId, int delta) onCambiarCantidad;
-  final List<ItemCarrito> Function(String itemId) onQuitar;
+  final Future<List<ItemCarrito>> Function(String itemId, int delta) onCambiarCantidad;
+  final Future<List<ItemCarrito>> Function(String itemId) onQuitar;
   final EstadoDirecciones Function(String id) onSeleccionarDireccion;
   final EstadoDirecciones Function(Direccion direccion) onAgregarDireccion;
   final Future<EstadoDirecciones> Function(String id) onEliminarDireccion;

@@ -1,6 +1,6 @@
 # Avance de la implementación · NevaraFresh · App de Domicilios
 
-Actualizado: 2026-12-01 · Hechas: 14 de 19
+Actualizado: 2026-12-01 · Hechas: 15 de 19
 
 Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `sdd-implementar` (`[x]`). Una tarea se marca cuando pasa `flutter analyze` sin errores. La prueba a mano la haces tú: si falla, desmárcala y vuelve a pedirla.
 
@@ -38,7 +38,8 @@ Lo escribe la skill `sdd-tecnicas` (tareas nuevas, `[ ]`) y lo marca la skill `s
 
 - [x] **T-11** Agregar `fromMap`, `toMap` y `copyWith` a `ItemCarrito` e implementar `obtenerCarrito`, `agregarAlCarrito`, `actualizarCantidadCarrito` y `eliminarItemCarrito` en `PedidoService` · CA-1, CA-2, CA-3, CA-4, CA-5, CA-6 · depende de: T-01, T-07
   - 2026-11-30: implementada con Antigravity a partir de TS-05. Verificada con `flutter analyze` sin errores y `flutter test` (26/26), incluyendo pruebas de `ItemCarrito` (`fromMap`, `toMap`, `copyWith`) y `PedidoService` contra servidor HTTP local verificando `obtenerCarrito`, `agregarAlCarrito` (`upsert` con `on_conflict=cliente_id,producto_id`), `actualizarCantidadCarrito` y `eliminarItemCarrito`.
-- [ ] **T-12** Conectar `HomeScreen` y `CarritoScreen` a `PedidoService` para persistir ítems, bloquear agotados, mantener mínimo 1 unidad, retirar agotados y mostrar estado vacío/cargando/error · CA-1, CA-2, CA-3, CA-4, CA-5, CA-6 · depende de: T-10, T-11
+- [x] **T-12** Conectar `HomeScreen` y `CarritoScreen` a `PedidoService` para persistir ítems, bloquear agotados, mantener mínimo 1 unidad, retirar agotados y mostrar estado vacío/cargando/error · CA-1, CA-2, CA-3, CA-4, CA-5, CA-6 · depende de: T-10, T-11
+  - 2026-12-01: implementada con Antigravity a partir de TS-05 y F-05. Verificada con `flutter analyze --no-pub` sin errores (`No issues found!`) y `flutter test --no-pub` (49/49 pruebas aprobadas, incluyendo pruebas de widget para `CarritoScreen` e integración de carrito en `HomeScreen` con `PedidoService` simulado). Falta la prueba manual contra Supabase.
 
 ## TS-06 · Gestión de direcciones de entrega
 
