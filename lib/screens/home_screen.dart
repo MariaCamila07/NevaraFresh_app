@@ -6,7 +6,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:nevarapp/components/barra_navegacion.dart';
 import 'package:nevarapp/components/boton_carrito.dart';
 import 'package:nevarapp/core/calculos.dart';
-import 'package:nevarapp/data/datos_simulados.dart';
 import 'package:nevarapp/models/argumentos.dart';
 import 'package:nevarapp/models/aviso_disponibilidad.dart';
 import 'package:nevarapp/models/categoria.dart';
@@ -50,6 +49,8 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _cerrandoSesion = false;
   bool _cargandoFoto = false;
   bool _cargandoCatalogo = true;
+  bool _cargandoPedidos = true;
+  String? _errorPedidos;
   bool _cargandoCarrito = false;
   bool _confirmandoPedido = false;
   String? _errorCatalogo;
@@ -66,28 +67,28 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _categoriaId;
 
   void _iniciar(Cliente cliente) {
-    final esDemo = cliente.id == clienteDemo.id;
     _cliente = cliente;
-    // El catálogo ya no sale de datos simulados: se consulta en Supabase.
+    // Todo sale de Supabase: ya no se carga nada desde datos simulados (T-18, T-19).
     _categorias = [];
     _productos = [];
     _promociones = [];
     _cargandoCatalogo = true;
-    _cargandoCarrito = !esDemo;
+    _cargandoCarrito = true;
+    _cargandoPedidos = true;
     _confirmandoPedido = false;
     _errorCatalogo = null;
+    _errorPedidos = null;
     _carrito = [];
     _avisos = [];
-    _direcciones = esDemo ? datosDirecciones() : [];
-    _pedidos = esDemo ? datosPedidos() : [];
-    _detalles = esDemo ? datosDetalles() : [];
-    _direccionId = _direcciones.isEmpty ? null : _direcciones.first.id;
+    _direcciones = [];
+    _pedidos = [];
+    _detalles = [];
+    _direccionId = null;
     unawaited(_cargarCatalogo());
-    if (!esDemo) {
-      unawaited(_cargarAvisos(cliente.id));
-      unawaited(_cargarDirecciones(cliente.id));
-      unawaited(_cargarCarrito(cliente.id));
-    }
+    unawaited(_cargarAvisos(cliente.id));
+    unawaited(_cargarDirecciones(cliente.id));
+    unawaited(_cargarCarrito(cliente.id));
+    unawaited(_cargarPedidos(cliente.id));
   }
 
   /// Consulta el carrito del cliente en Supabase (T-12).
@@ -143,6 +144,51 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// Consulta pedidos y detalles del cliente en Supabase, del más reciente al más
+  /// antiguo (T-18). Con [silencioso] no cambia el estado de carga ni el de error
+  /// a pantalla completa: sirve para refrescar sin tapar lo que ya se ve.
+  Future<void> _cargarPedidos(String clienteId, {bool silencioso = false}) async {
+    try {
+      final pedidos = await widget.pedidoService.obtenerPedidos(clienteId);
+      final detalles = await widget.pedidoService.obtenerDetallesPedidos(
+        [for (final pedido in pedidos) pedido.id],
+      );
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _pedidos = pedidos;
+        _detalles = detalles;
+        _cargandoPedidos = false;
+        _errorPedidos = null;
+      });
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      if (silencioso) {
+        _mostrarError('No se pudieron actualizar tus pedidos.');
+        return;
+      }
+      setState(() {
+        _errorPedidos = 'No se pudieron cargar tus pedidos. Revisa tu conexión e intenta de nuevo.';
+        _cargandoPedidos = false;
+      });
+    }
+  }
+
+  void _reintentarPedidos() {
+    setState(() {
+      _cargandoPedidos = true;
+      _errorPedidos = null;
+    });
+    unawaited(_cargarPedidos(_cliente!.id));
+  }
+
+  Future<void> _refrescarPedidos() {
+    return _cargarPedidos(_cliente!.id, silencioso: true);
+  }
+
   void _mostrarError(String mensaje) {
     if (!mounted) {
       return;
@@ -192,8 +238,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     return widget.catalogoService.urlImagenProducto(producto.imagen);
   }
-
-  String _nuevoId() => DateTime.now().microsecondsSinceEpoch.toString();
 
   // ---------- datos derivados ----------
 
@@ -293,22 +337,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final nuevaCantidad = deseada > producto.stock ? producto.stock : deseada;
 
     final cliente = _cliente!;
-    if (cliente.id == clienteDemo.id) {
-      setState(() {
-        if (indice == -1) {
-          _carrito.add(ItemCarrito(
-            id: _nuevoId(),
-            clienteId: cliente.id,
-            productoId: producto.id,
-            cantidad: nuevaCantidad,
-          ));
-        } else {
-          _carrito[indice] = _carrito[indice].copyWith(cantidad: nuevaCantidad);
-        }
-      });
-      return;
-    }
-
     try {
       final guardado = await widget.pedidoService.agregarAlCarrito(
         clienteId: cliente.id,
@@ -340,17 +368,6 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     final cliente = _cliente!;
-    if (cliente.id == clienteDemo.id) {
-      setState(() {
-        _avisos.add(AvisoDisponibilidad(
-          id: _nuevoId(),
-          clienteId: cliente.id,
-          productoId: producto.id,
-          fechaSolicitud: DateTime.now(),
-        ));
-      });
-      return;
-    }
     try {
       final aviso = await widget.catalogoService.crearAviso(
         clienteId: cliente.id,
@@ -368,13 +385,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _quitarAviso(AvisoDisponibilidad aviso) async {
-    if (_cliente!.id != clienteDemo.id) {
-      try {
-        await widget.catalogoService.eliminarAviso(aviso.id);
-      } catch (error) {
-        _mostrarError('No se pudo quitar el aviso. Intenta de nuevo.');
-        return;
-      }
+    try {
+      await widget.catalogoService.eliminarAviso(aviso.id);
+    } catch (error) {
+      _mostrarError('No se pudo quitar el aviso. Intenta de nuevo.');
+      return;
     }
     if (!mounted) {
       return;
@@ -431,12 +446,6 @@ class _HomeScreenState extends State<HomeScreen> {
     if (nueva < 1 || nueva > producto.stock) {
       return List.of(_carrito);
     }
-    if (_cliente!.id == clienteDemo.id) {
-      setState(() {
-        _carrito[indice] = actual.copyWith(cantidad: nueva);
-      });
-      return List.of(_carrito);
-    }
     final actualizado = await widget.pedidoService.actualizarCantidadCarrito(
       itemId: itemId,
       cantidad: nueva,
@@ -456,12 +465,6 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<List<ItemCarrito>> _quitarItem(String itemId) async {
     final indice = _carrito.indexWhere((i) => i.id == itemId);
     if (indice == -1) {
-      return List.of(_carrito);
-    }
-    if (_cliente!.id == clienteDemo.id) {
-      setState(() {
-        _carrito.removeAt(indice);
-      });
       return List.of(_carrito);
     }
     await widget.pedidoService.eliminarItemCarrito(itemId);
@@ -500,15 +503,12 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Confirma el pedido en Supabase (o en memoria para `clienteDemo`).
+  /// Confirma el pedido en Supabase.
   Future<Pedido> _confirmarPedido() async {
     if (_confirmandoPedido) {
       throw const PedidoException('Ya estamos procesando tu pedido.');
     }
     final cliente = _cliente!;
-    if (cliente.id == clienteDemo.id) {
-      return _confirmarPedidoDemo();
-    }
     final direccionId = _direccionId;
     if (direccionId == null) {
       throw const PedidoException('Elige o agrega una dirección de entrega.');
@@ -552,42 +552,6 @@ class _HomeScreenState extends State<HomeScreen> {
     } finally {
       _confirmandoPedido = false;
     }
-  }
-
-  /// Convierte el carrito en un pedido "Recibido" en memoria para `clienteDemo`.
-  Pedido _confirmarPedidoDemo() {
-    var siguiente = 1000;
-    for (final pedido in _pedidos) {
-      if (pedido.id >= siguiente) {
-        siguiente = pedido.id + 1;
-      }
-    }
-    final nuevosDetalles = <DetallePedido>[];
-    for (final item in _carrito) {
-      final producto = buscarProducto(_productos, item.productoId);
-      nuevosDetalles.add(DetallePedido(
-        id: _nuevoId() + item.id,
-        pedidoId: siguiente,
-        productoId: producto.id,
-        cantidad: item.cantidad,
-        precioUnitario: producto.precioFinal,
-      ));
-    }
-    final pedido = Pedido(
-      id: siguiente,
-      clienteId: _cliente!.id,
-      direccionId: _direccionId!,
-      fecha: DateTime.now(),
-      estado: 'Recibido',
-      total: totalCarrito(_carrito, _productos),
-    );
-    setState(() {
-      _pedidos.insert(0, pedido);
-      _detalles.addAll(nuevosDetalles);
-      _carrito = [];
-      _tab = 1;
-    });
-    return pedido;
   }
 
   // ---------- direcciones ----------
@@ -645,29 +609,41 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // ---------- pedidos ----------
 
-  /// Regla propuesta: al aceptar, el renglón toma el precio del sustituto y se
-  /// recalcula PEDIDOS.total. Una sustitución rechazada no se cobra.
-  void _responderSustitucion(DetallePedido detalle, bool aceptada) {
+  /// Regla: al aceptar, el renglón toma el precio del sustituto y se recalcula
+  /// PEDIDOS.total. Una sustitución rechazada no se cobra. Se guarda en Supabase y
+  /// solo si responde bien se actualiza la pantalla.
+  Future<void> _responderSustitucion(DetallePedido detalle, bool aceptada) async {
+    var actualizado = detalle.copyWith(
+      estadoSustitucion: aceptada ? 'Aceptada' : 'Rechazada',
+    );
+    if (aceptada) {
+      final sustituto = buscarProducto(_productos, detalle.sustitutoId!);
+      actualizado = actualizado.copyWith(precioUnitario: sustituto.precioFinal);
+    }
+    final lista = [
+      for (final d in _detalles) d.id == detalle.id ? actualizado : d,
+    ];
+    double total = 0;
+    for (final d in lista) {
+      if (d.pedidoId == detalle.pedidoId) {
+        total += d.subtotal;
+      }
+    }
+    try {
+      await widget.pedidoService.responderSustitucion(
+        detalle: actualizado,
+        aceptada: aceptada,
+        nuevoTotalPedido: total,
+      );
+    } catch (_) {
+      _mostrarError('No se pudo guardar tu respuesta. Intenta de nuevo.');
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
     setState(() {
-      for (var i = 0; i < _detalles.length; i++) {
-        if (_detalles[i].id == detalle.id) {
-          if (aceptada) {
-            final sustituto = buscarProducto(_productos, detalle.sustitutoId!);
-            _detalles[i] = detalle.copyWith(
-              estadoSustitucion: 'Aceptada',
-              precioUnitario: sustituto.precioFinal,
-            );
-          } else {
-            _detalles[i] = detalle.copyWith(estadoSustitucion: 'Rechazada');
-          }
-        }
-      }
-      double total = 0;
-      for (final d in _detalles) {
-        if (d.pedidoId == detalle.pedidoId) {
-          total += d.subtotal;
-        }
-      }
+      _detalles = lista;
       for (var i = 0; i < _pedidos.length; i++) {
         if (_pedidos[i].id == detalle.pedidoId) {
           _pedidos[i] = _pedidos[i].copyWith(total: total);
@@ -855,6 +831,13 @@ class _HomeScreenState extends State<HomeScreen> {
               onAbrir: (pedido) => _abrirPedido(pedido),
               onResponderSustitucion: (detalle, aceptada) =>
                   _responderSustitucion(detalle, aceptada),
+              cargando: _cargandoPedidos,
+              error: _errorPedidos,
+              onReintentar: () => _reintentarPedidos(),
+              onRefrescar: () => _refrescarPedidos(),
+              onVerCatalogo: () => setState(() {
+                _tab = 0;
+              }),
             ),
             PerfilPage(
               cliente: _cliente!,
@@ -879,9 +862,14 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       bottomNavigationBar: BarraNavegacion(
         indice: _tab,
-        onTap: (i) => setState(() {
-          _tab = i;
-        }),
+        onTap: (i) {
+          setState(() {
+            _tab = i;
+          });
+          if (i == 1 && !_cargandoPedidos) {
+            unawaited(_cargarPedidos(_cliente!.id, silencioso: true));
+          }
+        },
       ),
     );
   }

@@ -24,9 +24,14 @@ import 'package:nevarapp/components/producto_card.dart';
 import 'package:nevarapp/components/seccion_titulo.dart';
 import 'package:nevarapp/components/selector_cantidad.dart';
 import 'package:nevarapp/core/tema.dart';
-import 'package:nevarapp/data/datos_simulados.dart';
 import 'package:nevarapp/models/aviso_disponibilidad.dart';
+import 'package:nevarapp/models/categoria.dart';
+import 'package:nevarapp/models/cliente.dart';
+import 'package:nevarapp/models/direccion.dart';
 import 'package:nevarapp/models/item_carrito.dart';
+import 'package:nevarapp/models/pedido.dart';
+import 'package:nevarapp/models/producto.dart';
+import 'package:nevarapp/models/promocion.dart';
 
 /// Galería de componentes (/galeria): cada componente aparece una sola vez.
 class GaleriaScreen extends StatefulWidget {
@@ -44,22 +49,21 @@ class _GaleriaScreenState extends State<GaleriaScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final productos = datosProductos();
-    final fresa = productos[0];
-    final banano = productos[2];
-    final aguacate = productos[3];
-    final pedidos = datosPedidos();
-    final direccion = datosDirecciones().first;
-    final promocion = datosPromociones().first;
+    final fresa = _fresa();
+    final banano = _banano();
+    final aguacate = _aguacate();
+    final pedido = _pedidoMuestra();
+    const direccion = _direccionMuestra;
+    final promocion = _promocionMuestra();
     final item = ItemCarrito(
       id: 'g-1',
-      clienteId: clienteDemo.id,
+      clienteId: _clienteMuestra.id,
       productoId: fresa.id,
       cantidad: _cantidad,
     );
     final aviso = AvisoDisponibilidad(
       id: 'g-2',
-      clienteId: clienteDemo.id,
+      clienteId: _clienteMuestra.id,
       productoId: aguacate.id,
       fechaSolicitud: DateTime.now(),
     );
@@ -106,7 +110,7 @@ class _GaleriaScreenState extends State<GaleriaScreen> {
                 onTap: () {},
               ),
               BarraCategorias(
-                categorias: datosCategorias(),
+                categorias: _categoriasMuestra,
                 seleccionadaId: _categoriaId,
                 onSeleccionar: (id) => setState(() {
                   _categoriaId = id;
@@ -137,7 +141,7 @@ class _GaleriaScreenState extends State<GaleriaScreen> {
                 onEliminar: () {},
               ),
               const SeccionTitulo(titulo: 'Pedidos'),
-              PedidoCard(pedido: pedidos[0], mostrarPasos: true, onTap: () {}),
+              PedidoCard(pedido: pedido, mostrarPasos: true, onTap: () {}),
               PasosPedido(estado: 'En camino'),
               AvisoSustitucion(
                 nombreOriginal: 'Aguacate Hass',
@@ -153,7 +157,7 @@ class _GaleriaScreenState extends State<GaleriaScreen> {
                 subtotal: 18400,
               ),
               const SeccionTitulo(titulo: 'Perfil y avisos'),
-              EncabezadoPerfil(cliente: clienteDemo),
+              EncabezadoPerfil(cliente: _clienteMuestra),
               const SizedBox(height: 12),
               AvisoDisponibilidadTile(
                 aviso: aviso,
@@ -198,4 +202,94 @@ class _GaleriaScreenState extends State<GaleriaScreen> {
     _campoController.dispose();
     super.dispose();
   }
+}
+
+// ---------- datos de vista previa (solo para esta galería, no vienen de Supabase) ----------
+
+const Cliente _clienteMuestra = Cliente(
+  id: 'g-cliente',
+  nombre: 'Cliente de ejemplo',
+  correo: 'ejemplo@correo.com',
+);
+
+const List<Categoria> _categoriasMuestra = [
+  Categoria(id: 'g-cat-frutas', nombre: 'Frutas', emoji: '🍓'),
+  Categoria(id: 'g-cat-verduras', nombre: 'Verduras', emoji: '🥬'),
+  Categoria(id: 'g-cat-lacteos', nombre: 'Lácteos', emoji: '🥛'),
+];
+
+const Direccion _direccionMuestra = Direccion(
+  id: 'g-direccion',
+  clienteId: 'g-cliente',
+  direccion: 'Cra 100 # 5-20, Ciudad Jardín',
+  ciudad: 'Cali',
+);
+
+Producto _fresa() {
+  return Producto(
+    id: 'g-fresa',
+    categoriaId: 'g-cat-frutas',
+    nombre: 'Fresa',
+    presentacion: 'Bandeja 500 g',
+    descripcion: 'Fresas dulces y firmes.',
+    precio: 8900,
+    imagen: '🍓',
+    stock: 12,
+    fechaLlegada: DateTime.now(),
+    descuentoRescate: 30,
+  );
+}
+
+Producto _banano() {
+  return Producto(
+    id: 'g-banano',
+    categoriaId: 'g-cat-frutas',
+    nombre: 'Banano',
+    presentacion: 'Kilo',
+    descripcion: 'Banano maduro, ideal para consumir pronto.',
+    precio: 3200,
+    imagen: '🍌',
+    stock: 3,
+    fechaLlegada: DateTime.now().subtract(const Duration(days: 1)),
+    descuentoRescate: 25,
+  );
+}
+
+Producto _aguacate() {
+  return Producto(
+    id: 'g-aguacate',
+    categoriaId: 'g-cat-frutas',
+    nombre: 'Aguacate Hass',
+    presentacion: 'Unidad',
+    descripcion: 'Aguacate cremoso, en su punto.',
+    precio: 4500,
+    imagen: '🥑',
+    stock: 0,
+    fechaLlegada: DateTime.now().subtract(const Duration(days: 3)),
+  );
+}
+
+Promocion _promocionMuestra() {
+  final ahora = DateTime.now();
+  return Promocion(
+    id: 'g-promocion',
+    categoriaId: 'g-cat-frutas',
+    titulo: 'Festivo en Cali',
+    subtitulo: 'Frutas frescas para disfrutar el puente',
+    ciudad: 'Cali',
+    imagen: '🍍',
+    fechaInicio: ahora.subtract(const Duration(days: 1)),
+    fechaFin: ahora.add(const Duration(days: 4)),
+  );
+}
+
+Pedido _pedidoMuestra() {
+  return Pedido(
+    id: 1042,
+    clienteId: 'g-cliente',
+    direccionId: 'g-direccion',
+    fecha: DateTime.now().subtract(const Duration(hours: 1)),
+    estado: 'Preparando',
+    total: 32500,
+  );
 }
