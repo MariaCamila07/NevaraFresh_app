@@ -4,7 +4,7 @@ proyecto: NevaraFresh · App de Domicilios
 version: 0.1.0
 fecha: 2026-11-06
 estado: borrador
-autores: [Equipo NevaraFresh]
+autores: Maria Camila Cordoba y Maria Alejandra Enriquez
 ---
 
 # PRD · NevaraFresh · App de Domicilios
@@ -50,7 +50,6 @@ NevaraFresh presenta un 12% de categorías de alta rotación con quiebres de inv
 
 ## Restricciones
 
-- **Plazo de entrega:** 9 de noviembre de 2026.
 - **Equipo:** 2 personas.
 - **Plataforma:** Exclusiva para dispositivos móviles (celulares) desarrollada con Flutter. La web no es prioridad.
 - **Tratamiento de datos:** Los datos de los clientes (nombre, dirección, pedidos) son personales y se tratan bajo principios de privacidad de datos; no se asumen reglas adicionales no definidas en el caso.
@@ -66,6 +65,3 @@ NevaraFresh presenta un 12% de categorías de alta rotación con quiebres de inv
 - ¿Cómo se gestionará la confirmación del pago en el checkout (ej. pago contra entrega o simulación)?
 - ¿Cuál es el impacto real confirmado de los quiebres de inventario en los clientes de la app de domicilios?
 
-## Historial
-
-- 0.1.0 · 2026-11-06 · Primera versión (borrador).

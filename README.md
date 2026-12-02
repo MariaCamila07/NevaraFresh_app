@@ -58,8 +58,8 @@ Crear un archivo `env.json` en la raíz del proyecto (ya está en el `.gitignore
 
 ```json
 {
-  "SUPABASE_URL": "https://TU-PROYECTO.supabase.co",
-  "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_..."
+  "SUPABASE_URL": "https://fktziimotgaedqbcrvkt.supabase.co",
+  "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_tKkTCLpU8AzduldVRe4usw_xJAsS8M3"
 }
 ```
 
