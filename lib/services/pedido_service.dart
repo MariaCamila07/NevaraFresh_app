@@ -83,6 +83,11 @@ class PedidoService {
     await _client.from('items_carrito').delete().eq('id', itemId);
   }
 
+  /// Elimina todos los ítems de `public.items_carrito` de un cliente.
+  Future<void> vaciarCarrito(String clienteId) async {
+    await _client.from('items_carrito').delete().eq('cliente_id', clienteId);
+  }
+
   /// Consulta las direcciones de entrega de un cliente en `public.direcciones`.
   Future<List<Direccion>> obtenerDirecciones(String clienteId) async {
     final rows = await _client
