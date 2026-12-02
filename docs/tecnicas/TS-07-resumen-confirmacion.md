@@ -1,8 +1,8 @@
 ---
 id: TS-07
 titulo: Resumen y confirmación de pedido
-version: 0.1.0
-fecha: 2026-11-30
+version: 0.1.3
+fecha: 2026-12-01
 estado: borrador
 funcional: F-07 0.2.0
 ---
@@ -21,8 +21,8 @@ Valida en vivo desde Supabase que ninguno de los productos del carrito esté ago
 
 - `lib/models/pedido.dart` · **cambia** · agrega `fromMap`, `toMap` y `copyWith` **(T-15)**.
 - `lib/models/detalle_pedido.dart` · **cambia** · agrega `fromMap`, `toMap` (incluyendo `subtotal` que exige `detalle_pedido.subtotal not null`) y `copyWith` **(T-15)**.
-- `lib/services/pedido_service.dart` · **cambia** · implementa `crearPedido({required String clienteId, required String direccionId, required List<ItemCarrito> items}) → Future<({Pedido pedido, List<DetallePedido> detalles, List<Producto> productosActualizados, bool carritoVaciado})>` que reconsulta `productos` sin descontar `productos.stock`, bloquea si algún ítem quedó con `stock == 0`, inserta en `pedidos` y `detalle_pedido` (si falla `detalle_pedido`, borra el pedido recién creado), e intenta limpiar `items_carrito`; si falla el borrado de `items_carrito`, no lanza error y devuelve `carritoVaciado: false` para que T-16 lo limpie sin crear otro pedido **(T-15)**.
-- `lib/screens/carrito_screen.dart` · **cambia** · incorpora estado `_confirmando` (`bool`) para deshabilitar `BarraTotal` / botón confirmar durante el envío, muestra alerta/resaltado indicando regresar al carrito si un producto se agotó y `SnackBar` de error si falla la red **(T-16)**.
+- `lib/services/pedido_service.dart` · **cambia** · implementa `crearPedido({required String clienteId, required String direccionId, required List<ItemCarrito> items}) → Future<({Pedido pedido, List<DetallePedido> detalles, List<Producto> productosActualizados, bool carritoVaciado})>` que reconsulta `productos` sin descontar `productos.stock`, bloquea si algún ítem quedó con `stock == 0`, inserta en `pedidos` y `detalle_pedido` (si falla `detalle_pedido`, borra el pedido recién creado), e intenta limpiar `items_carrito`; si falla el borrado de `items_carrito`, no lanza error y devuelve `carritoVaciado: false` para que T-16 lo limpie sin crear otro pedido **(T-15)**; agrega `vaciarCarrito(String clienteId) → Future<void>` para reintentar la limpieza de `items_carrito` sin duplicar el pedido **(T-16)**.
+- `lib/screens/carrito_screen.dart` · **cambia** · incorpora estado `_confirmando` (`bool`) para deshabilitar `BarraTotal` / botón confirmar durante el envío, mantiene copia mutable de `_productos` para marcar `"Agotado"` si `crearPedido` devuelve `productosSinStock`, bloquea confirmación con aviso de productos agotados o falta de dirección y muestra `SnackBar` de error si falla la red **(T-16)**.
 - `lib/screens/home_screen.dart` · **cambia** · conecta `_confirmarPedido` con `PedidoService.crearPedido`, actualiza `_productos`, `_pedidos`, `_detalles` y vacía `_carrito` solo tras confirmación exitosa **(T-16)**.
 - `lib/screens/pedido_confirmado_screen.dart` · **cambia** · recibe el `Pedido` confirmado con el `id` asignado por Postgres y navega de regreso a la pestaña de pedidos **(T-16)**.
 
@@ -55,6 +55,7 @@ Valida en vivo desde Supabase que ninguno de los productos del carrito esté ago
 
 ## Historial
 
+- 0.1.3 · 2026-12-01 · Se agrega `vaciarCarrito(String clienteId)` en `PedidoService` para limpiar `items_carrito` cuando `crearPedido` devuelve `carritoVaciado: false` sin duplicar la orden (T-16).
 - 0.1.2 · 2026-11-30 · Se ajusta `crearPedido` para devolver `carritoVaciado: false` sin lanzar error si falla el borrado de `items_carrito` tras guardar pedido y detalle.
 - 0.1.1 · 2026-11-30 · Se registra la decisión de no descontar `productos.stock` desde la app, compensar el pedido si falla `detalle_pedido` y vaciar el carrito solo al finalizar con éxito.
 - 0.1.0 · 2026-11-30 · Primera versión técnica basada en `F-07` `0.2.0`.

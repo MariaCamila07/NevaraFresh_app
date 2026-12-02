@@ -40,7 +40,7 @@ class CarritoArgs {
   final EstadoDirecciones Function(String id) onSeleccionarDireccion;
   final EstadoDirecciones Function(Direccion direccion) onAgregarDireccion;
   final Future<EstadoDirecciones> Function(String id) onEliminarDireccion;
-  final Pedido Function() onConfirmar;
+  final Future<Pedido> Function() onConfirmar;
 
   const CarritoArgs({
     required this.clienteId,

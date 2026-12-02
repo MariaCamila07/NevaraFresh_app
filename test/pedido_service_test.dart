@@ -404,6 +404,14 @@ void main() {
       expect(requests.single.uri.queryParameters['id'], 'eq.item-1');
     });
 
+    test('vaciarCarrito elimina todas las filas de items_carrito del cliente', () async {
+      await service.vaciarCarrito('cli-1');
+
+      expect(requests.single.method, 'DELETE');
+      expect(requests.single.uri.path, '/rest/v1/items_carrito');
+      expect(requests.single.uri.queryParameters['cliente_id'], 'eq.cli-1');
+    });
+
     test('rechaza cantidades menores a 1 antes de llamar a Supabase', () async {
       await expectLater(
         () => service.agregarAlCarrito(

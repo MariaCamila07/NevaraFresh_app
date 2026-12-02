@@ -51,6 +51,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _cargandoFoto = false;
   bool _cargandoCatalogo = true;
   bool _cargandoCarrito = false;
+  bool _confirmandoPedido = false;
   String? _errorCatalogo;
   Cliente? _cliente;
   List<Categoria> _categorias = [];
@@ -73,6 +74,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _promociones = [];
     _cargandoCatalogo = true;
     _cargandoCarrito = !esDemo;
+    _confirmandoPedido = false;
     _errorCatalogo = null;
     _carrito = [];
     _avisos = [];
@@ -498,8 +500,62 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Convierte el carrito en un pedido "Recibido" con sus renglones.
-  Pedido _confirmarPedido() {
+  /// Confirma el pedido en Supabase (o en memoria para `clienteDemo`).
+  Future<Pedido> _confirmarPedido() async {
+    if (_confirmandoPedido) {
+      throw const PedidoException('Ya estamos procesando tu pedido.');
+    }
+    final cliente = _cliente!;
+    if (cliente.id == clienteDemo.id) {
+      return _confirmarPedidoDemo();
+    }
+    final direccionId = _direccionId;
+    if (direccionId == null) {
+      throw const PedidoException('Elige o agrega una dirección de entrega.');
+    }
+    _confirmandoPedido = true;
+    try {
+      final resultado = await widget.pedidoService.crearPedido(
+        clienteId: cliente.id,
+        direccionId: direccionId,
+        items: List.of(_carrito),
+      );
+      if (!resultado.carritoVaciado) {
+        try {
+          await widget.pedidoService.vaciarCarrito(cliente.id);
+        } catch (_) {
+          _mostrarError(
+            'Tu pedido #${resultado.pedido.id} sí se creó, pero no se pudo limpiar el carrito.',
+          );
+        }
+      }
+      if (mounted) {
+        setState(() {
+          _pedidos.insert(0, resultado.pedido);
+          _detalles.addAll(resultado.detalles);
+          _productos = resultado.productosActualizados;
+          _carrito = [];
+          _tab = 1;
+        });
+      }
+      return resultado.pedido;
+    } on PedidoException catch (error) {
+      if (error.productosSinStock.isNotEmpty && mounted) {
+        final porId = {for (final p in error.productosSinStock) p.id: p};
+        setState(() {
+          _productos = [
+            for (final p in _productos) porId[p.id] ?? p,
+          ];
+        });
+      }
+      rethrow;
+    } finally {
+      _confirmandoPedido = false;
+    }
+  }
+
+  /// Convierte el carrito en un pedido "Recibido" en memoria para `clienteDemo`.
+  Pedido _confirmarPedidoDemo() {
     var siguiente = 1000;
     for (final pedido in _pedidos) {
       if (pedido.id >= siguiente) {
