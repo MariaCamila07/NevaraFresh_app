@@ -3,7 +3,7 @@ id: F-05
 titulo: Carrito de compras
 version: 0.2.0
 fecha: 2026-11-06
-estado: borrador
+estado: implementada
 autores: [Equipo NevaraFresh]
 requisitos: [RF-05, RF-06, RF-11]
 depende_de: [F-04]
